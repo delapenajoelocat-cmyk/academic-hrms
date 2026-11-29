@@ -1,0 +1,340 @@
+html.dark-theme {
+  color-scheme:dark;
+  --bg:#080d18;
+  --surface:#0f172a;
+  --surface-soft:#111c2d;
+  --surface-strong:#1e293b;
+  --line:#263449;
+  --text:#f8fafc;
+  --text-soft:#d5deea;
+  --muted:#a7b4c4;
+  --subtle:#8190a4;
+  --brand:#69b7d2;
+  --brand-strong:#8acbe0;
+  --brand-soft:#172b3d;
+  --danger:#f87171;
+  --danger-soft:#3a161b;
+  --success:#4ade80;
+  --success-soft:#0d2f20;
+  --warning:#fbbf24;
+  --warning-soft:#352a0d;
+  --shadow:0 12px 34px rgba(0,0,0,.22);
+  background:var(--bg);
+}
+
+html.dark-theme body {
+  background:var(--bg);
+  color:var(--text);
+}
+
+html.dark-theme .page-header p:not(.eyebrow),html.dark-theme .hero-copy,html.dark-theme .muted,html.dark-theme .metric-card span,html.dark-theme .metric-card p,html.dark-theme .stat-copy p,html.dark-theme .bar-column small,html.dark-theme .chart-labels {
+  color:var(--muted);
+}
+
+html.dark-theme .eyebrow {
+  color:var(--brand);
+}
+
+html.dark-theme .card,html.dark-theme .metric-card,html.dark-theme .modal-card {
+  background:var(--surface);
+  border-color:var(--line);
+  box-shadow:var(--shadow);
+}
+
+html.dark-theme input,html.dark-theme select,html.dark-theme textarea {
+  background:#0b1422;
+  border-color:#34445a;
+  color:var(--text);
+  box-shadow:none;
+}
+
+html.dark-theme input[type="file"] {
+  color:var(--text-soft);
+}
+
+html.dark-theme input[type="file"]::file-selector-button {
+  margin-right:10px;
+  padding:7px 10px;
+  border:1px solid #34445a;
+  border-radius:8px;
+  background:#172235;
+  color:#e5edf6;
+}
+
+html.dark-theme input::placeholder,html.dark-theme textarea::placeholder {
+  color:#718198;
+}
+
+html.dark-theme input[readonly] {
+  background:#111c2d;
+  color:var(--text-soft);
+}
+
+html.dark-theme th,html.dark-theme td {
+  border-color:var(--line);
+}
+
+html.dark-theme th {
+  color:#b8c5d5;
+}
+
+html.dark-theme td {
+  color:#e7edf5;
+}
+
+html.dark-theme tbody tr:hover {
+  background:rgba(105,183,210,.07);
+}
+
+html.dark-theme .btn-secondary {
+  background:#111c2d;
+  border-color:#34445a;
+  color:#e5edf6;
+}
+
+html.dark-theme .btn-secondary:hover:not(:disabled) {
+  background:#18263a;
+  border-color:#4a5d75;
+  color:#fff;
+}
+
+html.dark-theme .icon-btn {
+  background:#111c2d;
+  border-color:#34445a;
+  color:#dbe7f2;
+}
+
+html.dark-theme .icon-btn:hover:not(:disabled) {
+  background:#18263a;
+  border-color:#4a5d75;
+  color:#fff;
+}
+
+html.dark-theme .link-btn {
+  color:var(--brand);
+}
+
+html.dark-theme .pill,html.dark-theme .status-pill {
+  background:#172b3d;
+  border-color:#28506a;
+  color:#9ed9ed;
+}
+
+html.dark-theme .pill.success {
+  background:var(--success-soft);
+  border-color:#1c5b3a;
+  color:var(--success);
+}
+
+html.dark-theme .progress-card {
+  background:#0b1422;
+  border-color:var(--line);
+}
+
+html.dark-theme .progress-track {
+  background:#1e293b;
+}
+
+.progress-fill {
+  background:linear-gradient(90deg,#2d8aa7,#69b7d2);
+}
+
+html.dark-theme .summary-box>div {
+  background:#111c2d;
+  border-color:var(--line);
+}
+
+html.dark-theme .summary-box p {
+  color:var(--muted);
+}
+
+html.dark-theme .list-stack li {
+  border-color:var(--line);
+}
+
+html.dark-theme .empty-row {
+  color:var(--subtle);
+}
+
+html.dark-theme .modal {
+  background:rgba(2,6,23,.76);
+}
+
+html.dark-theme .flash-success {
+  background:var(--success-soft);
+  border-color:#1c5b3a;
+  color:#86efac;
+}
+
+html.dark-theme .flash-error {
+  background:var(--danger-soft);
+  border-color:#6b2028;
+  color:#fca5a5;
+}
+
+html.dark-theme .analytics-svg {
+  color:var(--brand);
+}
+
+html.dark-theme .line-chart .grid-line {
+  stroke:#263449;
+}
+
+html.dark-theme .line-chart .chart-area {
+  fill:rgba(105,183,210,.10);
+}
+
+html.dark-theme .line-chart .chart-line {
+  stroke:#69b7d2;
+}
+
+html.dark-theme .line-chart .chart-dot {
+  fill:var(--surface);
+  stroke:#69b7d2;
+}
+
+html.dark-theme .dept-track {
+  background:#1e293b;
+}
+
+html.dark-theme .dept-track span {
+  background:linear-gradient(90deg,#2d8aa7,#69b7d2);
+}
+
+html.dark-theme .analytics-badge {
+  border-color:var(--line);
+  color:var(--muted);
+}
+
+html.dark-theme .civ-topbar {
+  background:rgba(8,13,24,.94);
+  border-color:var(--line);
+}
+
+html.dark-theme .civ-page-kicker {
+  color:var(--brand);
+}
+
+html.dark-theme .civ-topbar h1 {
+  color:var(--text);
+}
+
+html.dark-theme .civ-menu,html.dark-theme .civ-icon-btn {
+  color:#c7d4e3;
+}
+
+html.dark-theme .civ-menu:hover,html.dark-theme .civ-icon-btn:hover {
+  background:#111c2d;
+  border-color:var(--line);
+  color:#fff;
+}
+
+html.dark-theme .civ-avatar {
+  background:#172b3d;
+  border-color:#28506a;
+  color:#9ed9ed;
+}
+
+html.dark-theme .civ-user-meta strong {
+  color:#e8eef6;
+}
+
+html.dark-theme .civ-footer {
+  border-color:var(--line);
+  color:var(--subtle);
+}
+
+html.dark-theme .civ-notification-panel {
+  background:var(--surface);
+  border-color:var(--line);
+  box-shadow:0 24px 60px rgba(0,0,0,.35);
+}
+
+html.dark-theme .notification-head,html.dark-theme .notification-item {
+  border-color:var(--line);
+}
+
+html.dark-theme .notification-head strong {
+  color:var(--text);
+}
+
+html.dark-theme .notification-item p {
+  color:var(--text-soft);
+}
+
+html.dark-theme .notification-read {
+  color:var(--brand);
+}
+
+html.dark-theme .notification-empty {
+  color:var(--muted);
+}
+
+html.dark-theme .stat-icon {
+  background:#172b3d;
+  color:#8fd0e4;
+}
+
+html.dark-theme .stat-copy strong,html.dark-theme .dept-label strong {
+  color:#f8fafc;
+}
+
+html.dark-theme .dept-label span {
+  color:#b9c7d6;
+}
+
+html.dark-theme .analytics-empty {
+  color:var(--muted);
+}
+
+html.dark-theme .auth-card,html.dark-theme .auth-form-panel {
+  background:var(--surface);
+  border-color:var(--line);
+}
+
+html.dark-theme .auth-card h2,html.dark-theme .auth-title,html.dark-theme .auth-brand-name,html.dark-theme .auth-field label {
+  color:var(--text);
+}
+
+html.dark-theme .auth-card .sub,html.dark-theme .auth-subtitle {
+  color:var(--muted);
+}
+
+html.dark-theme .auth-field input {
+  background:#0b1422;
+  border-color:#34445a;
+  color:var(--text);
+}
+
+
+/* Controls across every HRMS module */
+html.dark-theme input, html.dark-theme select, html.dark-theme textarea { background:#111c2b; color:#f8fafc; border-color:#334155; color-scheme:dark; }
+html.dark-theme input:focus, html.dark-theme select:focus, html.dark-theme textarea:focus { border-color:#6ea8d9; }
+html.dark-theme input::placeholder, html.dark-theme textarea::placeholder { color:#94a3b8; opacity:1; }
+html.dark-theme option { background:#111c2b; color:#f8fafc; }
+html.dark-theme input[readonly] { background:#172235; color:#cbd5e1; }
+html.dark-theme .table-wrap { background:#0f1928; border-color:#29384b; }
+html.dark-theme table, html.dark-theme tbody, html.dark-theme tr { color:#e5edf6; }
+html.dark-theme th { color:#dbeafe; background:#142235; }
+html.dark-theme td { color:#d7e0ea; border-color:#26364a; }
+html.dark-theme .muted, html.dark-theme .empty-row, html.dark-theme .hint { color:#a8b6c5; }
+html.dark-theme .btn-secondary { color:#e7eef7; background:#18283b; border-color:#3a4c61; }
+html.dark-theme .btn-secondary:hover:not(:disabled) { background:#22364d; }
+html.dark-theme .icon-btn { color:#dbeafe; background:#162538; border-color:#33475c; }
+html.dark-theme .icon-btn:hover:not(:disabled) { background:#20364d; }
+html.dark-theme .pill.danger{background:var(--danger-soft);border-color:#6b2028;color:#fca5a5}
+html.dark-theme .pill.warning{background:var(--warning-soft);border-color:#5d4b16;color:#fcd34d}
+html.dark-theme .integration-item,html.dark-theme .ai-summary,html.dark-theme .detail-row td{background:#111c2d;border-color:var(--line);color:var(--text-soft)}
+html.dark-theme .integration-item strong{color:var(--text)}
+
+/* Dark mode keeps the same St. Agnes pink brand without sacrificing contrast. */
+html.dark-theme {
+  --brand:#ff5b9a;
+  --brand-strong:#ff82b2;
+  --brand-soft:#3b1628;
+  --focus-ring:rgba(255,91,154,.28);
+}
+html.dark-theme .civ-sidebar {
+  background:linear-gradient(180deg,#9d164e 0%,#5d1031 100%);
+}
+html.dark-theme .civ-nav-link.active { background:rgba(255,255,255,.16); }

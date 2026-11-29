@@ -1,0 +1,1 @@
+<?php require __DIR__.'/config/app.php'; require __DIR__.'/controllers/PageController.php'; if($_SERVER['REQUEST_METHOD']==='POST' || isset($_GET['page'])){$_GET['page']='login';(new PageController())->handle();exit;} $_GET['page']='login';(new PageController())->handle();

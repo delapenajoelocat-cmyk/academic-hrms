@@ -1,0 +1,30 @@
+Options -Indexes
+DirectoryIndex index.php
+
+RewriteEngine On
+
+RewriteRule ^api/payroll/([0-9a-fA-F-]{36})/?$ index.php?page=api_payroll&id=$1 [QSA,END]
+RewriteRule ^api/payroll/?$ index.php?page=api_payroll [QSA,END]
+
+# Apache strips the Authorization header from PHP by default; the Cron-secret
+# check on index.php?page=process_outbox needs it (see PageController::renderProcessOutbox).
+CGIPassAuth On
+
+# Never expose environment, VCS, Apache config, or SQL dump files.
+<FilesMatch "^\.(env|git|ht)">
+    Require all denied
+</FilesMatch>
+<FilesMatch "\.(sql|sqlite|sqlite3)$">
+    Require all denied
+</FilesMatch>
+
+# Uploaded files must never be executable as PHP.
+RewriteRule ^uploads/.*\.(?:php|phtml|phar|php[0-9]*)$ - [F,END,NC]
+
+# Security headers (mod_headers is enabled by the Dockerfile).
+Header always set X-Content-Type-Options "nosniff"
+Header always set X-Frame-Options "SAMEORIGIN"
+Header always set Referrer-Policy "strict-origin-when-cross-origin"
+Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+
+Header always set Content-Security-Policy "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'"

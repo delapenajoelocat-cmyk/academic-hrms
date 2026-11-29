@@ -1,0 +1,32 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "index.php": {
+      "runtime": "vercel-php@0.5.2",
+      "maxDuration": 30
+    },
+    "login.php": {
+      "runtime": "vercel-php@0.5.2",
+      "maxDuration": 30
+    }
+  },
+  "rewrites": [
+    { "source": "/api/payroll/:id", "destination": "/index.php?page=api_payroll&id=:id" },
+    { "source": "/api/payroll", "destination": "/index.php?page=api_payroll" },
+    { "source": "/login.php", "destination": "/index.php?page=login" }
+  ],
+  "crons": [
+    {
+      "path": "/index.php?page=process_outbox",
+      "schedule": "*/5 * * * *"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/assets/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+      ]
+    }
+  ]
+}

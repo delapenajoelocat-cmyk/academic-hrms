@@ -1,0 +1,17 @@
+# Secrets — never commit real credentials
+.env
+.env.*
+!.env.example
+
+# Runtime data
+uploads/*
+!uploads/.htaccess
+
+# Docker local overrides
+docker-compose.override.yml
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
