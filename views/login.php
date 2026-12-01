@@ -45,9 +45,14 @@ $maskedOtpEmail = count($otpEmailParts) === 2
     <div class="auth-field"><label for="password">Password *</label><input id="password" type="password" name="password" required autocomplete="current-password" placeholder="Enter your password"></div>
     <button class="btn btn-primary auth-submit" type="submit"><?=icon('login',18,'auth-icon')?> Login</button>
    </form>
-   <a class="auth-back" href="<?=e(url('index.php?page=forgot_password'))?>">Forgot password?</a>
+   <div class="auth-login-links">
+    <a class="auth-back auth-forgot" href="<?=e(url('index.php?page=forgot_password'))?>">Forgot password?</a>
+    <a class="auth-back auth-home" href="<?=e(url('index.php'))?>"><?=icon('arrow-left',15,'auth-icon')?> Back to St. Agnes Academy</a>
+   </div>
   <?php endif; ?>
-  <a class="auth-back" href="<?=e(url('index.php'))?>"><?=icon('arrow-left',15,'auth-icon')?> Back to St. Agnes Academy</a>
+  <?php if(is_array($pendingOtp)): ?>
+   <a class="auth-back" href="<?=e(url('index.php'))?>"><?=icon('arrow-left',15,'auth-icon')?> Back to St. Agnes Academy</a>
+  <?php endif; ?>
  </div></main>
  <?php if(is_array($pendingOtp)): ?><script src="<?=e(asset('js/login-otp.js'))?>" defer></script><?php endif; ?>
  </div>
