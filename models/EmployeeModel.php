@@ -6,9 +6,101 @@ class EmployeeModel {
  public function all():array{if(!$this->db)return[];$s=$this->db->prepare("SELECT id,employee_id,first_name,last_name,{$this->nameSql()} full_name,email,position,role,department,status,account_enabled,date_hired,gender,birthday,employment_status,phone,address,emergency_contact,salary_grade,photo,created_at FROM employees ORDER BY created_at DESC");$s->execute();return$s->fetchAll();}
  public function departmentDistribution():array{if(!$this->db)return[];$s=$this->db->query("SELECT COALESCE(NULLIF(department,''),'Unknown') department,COUNT(*) total FROM employees GROUP BY COALESCE(NULLIF(department,''),'Unknown') ORDER BY department");$rows=$s->fetchAll();$distribution=[];foreach($rows as $row)$distribution[(string)$row['department']]=(int)$row['total'];return$distribution;}
  public function byDepartment(string $department): array { if(!$this->db)return[]; $stmt=$this->db->prepare("SELECT id,employee_id,first_name,last_name,{$this->nameSql()} full_name,email,position AS position,role,department,status,account_enabled,date_hired,gender,birthday,employment_status,phone,address,emergency_contact,salary_grade,photo,created_at FROM employees WHERE department=:department ORDER BY last_name,first_name"); $stmt->execute(['department'=>$department]); return $stmt->fetchAll(); }
- public function findByEmail(string $email):?array{if(!$this->db)return null;$s=$this->db->prepare("SELECT id,employee_id,first_name,last_name,{$this->nameSql()} full_name,email,position AS position,role,department,status,account_enabled,date_hired,gender,birthday,employment_status,phone,address,emergency_contact,salary_grade,photo,password FROM employees WHERE LOWER(email)=LOWER(:email) LIMIT 1");$s->execute(['email'=>trim($email)]);return$s->fetch()?:null;}
- public function findByEmployeeId(string $id):?array{if(!$this->db)return null;$s=$this->db->prepare("SELECT id,employee_id,first_name,last_name,email,password,position,role,phone,status,account_enabled,{$this->nameSql()} full_name FROM employees WHERE LOWER(employee_id)=LOWER(:employee_id) LIMIT 1");$s->execute(['employee_id'=>trim($id)]);return$s->fetch()?:null;}
- public function findById(string $id):?array{if(!$this->db)return null;$s=$this->db->prepare("SELECT id,employee_id,first_name,last_name,{$this->nameSql()} full_name,email,position,role,department,status,account_enabled,date_hired,gender,birthday,employment_status,phone,address,emergency_contact,salary_grade,photo FROM employees WHERE id=:id LIMIT 1");$s->execute(['id'=>$id]);return$s->fetch()?:null;}
+ public function findByEmail(string $email):?array{if(!$this->db)return null;$s=$this->db->prepare("SELECT id,employee_id,first_name,last_name,{$this->nameSql()} full_name,email,position AS position,role,department,status,account_enabled,date_hired,gender,birthday,employment_status,phone,address,emergency_contact,salary_grade,photo,password,password_changed_at FROM employees WHERE LOWER(email)=LOWER(:email) LIMIT 1");$s->execute(['email'=>trim($email)]);return$s->fetch()?:null;}
+ public function findByEmployeeId(string $id):?array{if(!$this->db)return null;$s=$this->db->prepare("SELECT id,employee_id,first_name,last_name,email,password,password_changed_at,position,role,phone,status,account_enabled,{$this->nameSql()} full_name FROM employees WHERE LOWER(employee_id)=LOWER(:employee_id) LIMIT 1");$s->execute(['employee_id'=>trim($id)]);return$s->fetch()?:null;}
+ public function findById(string $id):?array{if(!$this->db)return null;$s=$this->db->prepare("SELECT id,employee_id,first_name,last_name,{$this->nameSql()} full_name,email,position,role,department,status,account_enabled,date_hired,gender,birthday,employment_status,phone,address,emergency_contact,salary_grade,photo,password_changed_at FROM employees WHERE id=:id LIMIT 1");$s->execute(['id'=>$id]);return$s->fetch()?:null;}
+
+ public function issuePasswordResetToken(string $email,string $token):?string
+ {
+    if(!$this->db)throw new RuntimeException('Database unavailable.');
+    $this->db->beginTransaction();
+    try{
+        $account=$this->db->prepare("SELECT id,email FROM employees WHERE LOWER(email)=LOWER(:email) AND account_enabled=true AND status<>'Resigned' ORDER BY id LIMIT 1 FOR UPDATE");
+        $account->execute(['email'=>trim($email)]);
+        $user=$account->fetch();
+        if(!$user){$this->db->commit();return null;}
+
+        $limit=$this->db->prepare("SELECT COUNT(*) FROM password_reset_tokens WHERE employee_id=:employee_id AND created_at>=CURRENT_TIMESTAMP-INTERVAL '15 minutes'");
+        $limit->execute(['employee_id'=>$user['id']]);
+        if((int)$limit->fetchColumn()>=3){$this->db->commit();return null;}
+
+        $invalidate=$this->db->prepare('UPDATE password_reset_tokens SET used_at=CURRENT_TIMESTAMP WHERE employee_id=:employee_id AND used_at IS NULL');
+        $invalidate->execute(['employee_id'=>$user['id']]);
+        $cleanup=$this->db->prepare("DELETE FROM password_reset_tokens WHERE employee_id=:employee_id AND created_at<CURRENT_TIMESTAMP-INTERVAL '1 day'");
+        $cleanup->execute(['employee_id'=>$user['id']]);
+        $insert=$this->db->prepare("INSERT INTO password_reset_tokens(employee_id,token_hash,email_hash,expires_at) VALUES(:employee_id,:token_hash,:email_hash,CURRENT_TIMESTAMP+INTERVAL '30 minutes')");
+        $insert->execute([
+            'employee_id'=>$user['id'],
+            'token_hash'=>hash('sha256',$token),
+            'email_hash'=>hash('sha256',strtolower((string)$user['email'])),
+        ]);
+        $this->db->commit();
+        return (string)$user['email'];
+    }catch(Throwable $e){
+        if($this->db->inTransaction())$this->db->rollBack();
+        throw $e;
+    }
+ }
+
+ public function passwordResetTokenIsValid(string $token):bool
+ {
+    if(!$this->db)throw new RuntimeException('Database unavailable.');
+    if(!preg_match('/^[a-f0-9]{64}$/i',$token))return false;
+    $stmt=$this->db->prepare("SELECT t.email_hash,e.email FROM password_reset_tokens t JOIN employees e ON e.id=t.employee_id WHERE t.token_hash=:token_hash AND t.used_at IS NULL AND t.expires_at>CURRENT_TIMESTAMP AND e.account_enabled=true AND e.status<>'Resigned' LIMIT 1");
+    $stmt->execute(['token_hash'=>hash('sha256',$token)]);
+    $row=$stmt->fetch();
+    return is_array($row)
+        && hash_equals((string)$row['email_hash'],hash('sha256',strtolower((string)$row['email'])));
+ }
+
+ public function resetPasswordWithToken(string $token,string $password):bool
+ {
+    if(!$this->db)throw new RuntimeException('Database unavailable.');
+    if(!preg_match('/^[a-f0-9]{64}$/i',$token))return false;
+    $tokenHash=hash('sha256',$token);
+    $this->db->beginTransaction();
+    try{
+        $lookup=$this->db->prepare("SELECT employee_id,email_hash FROM password_reset_tokens WHERE token_hash=:token_hash AND used_at IS NULL AND expires_at>CURRENT_TIMESTAMP LIMIT 1");
+        $lookup->execute(['token_hash'=>$tokenHash]);
+        $tokenRecord=$lookup->fetch();
+        if(!$tokenRecord){$this->db->commit();return false;}
+        $employeeId=$tokenRecord['employee_id'];
+
+        $account=$this->db->prepare("SELECT id,email FROM employees WHERE id=:id AND account_enabled=true AND status<>'Resigned' FOR UPDATE");
+        $account->execute(['id'=>$employeeId]);
+        $user=$account->fetch();
+        if(!$user){$this->db->commit();return false;}
+        if(!hash_equals((string)$tokenRecord['email_hash'],hash('sha256',strtolower((string)$user['email'])))){
+            $this->db->commit();
+            return false;
+        }
+
+        $tokenRow=$this->db->prepare("SELECT id FROM password_reset_tokens WHERE token_hash=:token_hash AND employee_id=:employee_id AND used_at IS NULL AND expires_at>CURRENT_TIMESTAMP FOR UPDATE");
+        $tokenRow->execute(['token_hash'=>$tokenHash,'employee_id'=>$employeeId]);
+        if(!$tokenRow->fetchColumn()){$this->db->commit();return false;}
+
+        $update=$this->db->prepare('UPDATE employees SET password=:password,password_changed_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=:id');
+        $update->execute(['password'=>password_hash($password,PASSWORD_DEFAULT),'id'=>$employeeId]);
+        if($update->rowCount()!==1)throw new RuntimeException('Employee record was not found.');
+        $invalidate=$this->db->prepare('UPDATE password_reset_tokens SET used_at=CURRENT_TIMESTAMP WHERE employee_id=:employee_id AND used_at IS NULL');
+        $invalidate->execute(['employee_id'=>$employeeId]);
+        $this->db->commit();
+        return true;
+    }catch(Throwable $e){
+        if($this->db->inTransaction())$this->db->rollBack();
+        throw $e;
+    }
+ }
+
+ public function passwordChangedAt(string $id):string
+ {
+    if(!$this->db)throw new RuntimeException('Database unavailable.');
+    $stmt=$this->db->prepare('SELECT password_changed_at FROM employees WHERE id=:id LIMIT 1');
+    $stmt->execute(['id'=>$id]);
+    $value=$stmt->fetchColumn();
+    if(!is_string($value)||$value==='')throw new RuntimeException('Employee password timestamp was not found.');
+    return $value;
+ }
  public function create(array $p):string{if(!$this->db)throw new RuntimeException('Database unavailable.');$id=generateUuid();$p['id']=$id;$p['employee_uuid']=$id;$p['full_name']=trim((string)$p['first_name'].' '.(string)($p['last_name']??''));$p['date_hired']=($p['date_hired']??'')?:date('Y-m-d');$p['birthday']=($p['birthday']??'')?:null;$s=$this->db->prepare("INSERT INTO employees(id,employee_uuid,employee_id,first_name,last_name,full_name,email,password,position,role,department,status,account_enabled,date_hired,gender,birthday,employment_status,phone,address,emergency_contact,salary_grade,photo) VALUES(:id,:employee_uuid,:employee_id,:first_name,:last_name,:full_name,:email,:password,:position,:role,:department,:status,:account_enabled,:date_hired,:gender,:birthday,:employment_status,:phone,:address,:emergency_contact,:salary_grade,:photo)");$p['password']=password_hash((string)$p['password'],PASSWORD_DEFAULT);$s->execute($p);return $id;}
  public function update(string $id, array $p): void
     {
@@ -40,8 +132,9 @@ class EmployeeModel {
             updated_at = CURRENT_TIMESTAMP
             WHERE id = :id";
 
-        if (!empty($p['password'])) {
-            $sql = str_replace('updated_at = CURRENT_TIMESTAMP', 'password = :password, updated_at = CURRENT_TIMESTAMP', $sql);
+        $passwordChanged = !empty($p['password']);
+        if ($passwordChanged) {
+            $sql = str_replace('updated_at = CURRENT_TIMESTAMP', 'password = :password, password_changed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP', $sql);
             $p['password'] = password_hash((string)$p['password'], PASSWORD_DEFAULT);
         } else {
             unset($p['password']);
@@ -51,20 +144,54 @@ class EmployeeModel {
         $p['employee_uuid'] = $id;
         $p['full_name'] = trim((string)$p['first_name'].' '.(string)($p['last_name']??''));
         $p['id'] = $id;
-        $stmt = $this->db->prepare($sql);
-        $stmt->execute($p);
-
-        if ($stmt->rowCount() === 0) {
-            $check = $this->db->prepare('SELECT 1 FROM employees WHERE id = :id');
-            $check->execute(['id' => $id]);
-            if (!$check->fetchColumn()) {
-                throw new RuntimeException('Employee record was not found.');
+        if ($passwordChanged) {
+            $this->db->beginTransaction();
+        }
+        try {
+            $stmt = $this->db->prepare($sql);
+            $stmt->execute($p);
+            if ($passwordChanged) {
+                $invalidate = $this->db->prepare('UPDATE password_reset_tokens SET used_at=CURRENT_TIMESTAMP WHERE employee_id=:id AND used_at IS NULL');
+                $invalidate->execute(['id'=>$id]);
             }
+
+            if ($stmt->rowCount() === 0) {
+                $check = $this->db->prepare('SELECT 1 FROM employees WHERE id = :id');
+                $check->execute(['id' => $id]);
+                if (!$check->fetchColumn()) {
+                    throw new RuntimeException('Employee record was not found.');
+                }
+            }
+            if ($passwordChanged) {
+                $this->db->commit();
+            }
+        } catch (Throwable $e) {
+            if ($passwordChanged && $this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
         }
     }
  public function updateProfile(string $id,array $p):void{if(!$this->db)throw new RuntimeException('Database unavailable.');$s=$this->db->prepare('UPDATE employees SET employee_uuid=:employee_uuid,first_name=:first_name,last_name=:last_name,full_name=:full_name,phone=:phone,updated_at=CURRENT_TIMESTAMP WHERE id=:id');$s->execute(['id'=>$id,'employee_uuid'=>$id,'first_name'=>$p['first_name'],'last_name'=>$p['last_name'],'full_name'=>trim((string)$p['first_name'].' '.(string)($p['last_name']??'')),'phone'=>$p['phone']]);}
  public function updateEmployeePosition(string $id,string $position): void{if(!$this->db)throw new RuntimeException('Database unavailable.');$position=trim($position);$s=$this->db->prepare('UPDATE employees SET position=:position, updated_at=CURRENT_TIMESTAMP WHERE id=:id');$s->execute(['id'=>$id,'position'=>$position]);if($s->rowCount()===0){$check=$this->db->prepare('SELECT 1 FROM employees WHERE id=:id LIMIT 1');$check->execute(['id'=>$id]);if(!$check->fetchColumn())throw new RuntimeException('Employee record was not found.');}}
- public function updatePassword(string $id,string $password):void{if(!$this->db)throw new RuntimeException('Database unavailable.');$s=$this->db->prepare('UPDATE employees SET password=:password,updated_at=CURRENT_TIMESTAMP WHERE id=:id');$s->execute(['id'=>$id,'password'=>password_hash($password,PASSWORD_DEFAULT)]);}
+ public function updatePassword(string $id,string $password):string
+ {
+    if(!$this->db)throw new RuntimeException('Database unavailable.');
+    $this->db->beginTransaction();
+    try{
+        $stmt=$this->db->prepare('UPDATE employees SET password=:password,password_changed_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=:id');
+        $stmt->execute(['id'=>$id,'password'=>password_hash($password,PASSWORD_DEFAULT)]);
+        if($stmt->rowCount()!==1)throw new RuntimeException('Employee record was not found.');
+        $invalidate=$this->db->prepare('UPDATE password_reset_tokens SET used_at=CURRENT_TIMESTAMP WHERE employee_id=:id AND used_at IS NULL');
+        $invalidate->execute(['id'=>$id]);
+        $passwordChangedAt=$this->passwordChangedAt($id);
+        $this->db->commit();
+        return $passwordChangedAt;
+    }catch(Throwable $e){
+        if($this->db->inTransaction())$this->db->rollBack();
+        throw $e;
+    }
+ }
  public function delete(string $id):void{if(!$this->db)throw new RuntimeException('Database unavailable.');$s=$this->db->prepare('DELETE FROM employees WHERE id=:id');$s->execute(['id'=>$id]);if($s->rowCount()!==1)throw new RuntimeException('Employee record was not found.');}
  public function countActiveAdmins():int{if(!$this->db)throw new RuntimeException('Database unavailable.');$s=$this->db->query("SELECT COUNT(*) FROM employees WHERE role='Admin' AND account_enabled=true AND status<>'Resigned'");return(int)$s->fetchColumn();}
  public function dashboardStats(string $userId='',bool $privileged=false,string $department=''):array{if(!$this->db)return[];$stats=[];if($privileged){$s=$this->db->prepare("SELECT COUNT(*) total_employees,SUM(CASE WHEN status='Active' THEN 1 ELSE 0 END) active_employees,SUM(CASE WHEN status<>'Active' THEN 1 ELSE 0 END) inactive_employees,SUM(CASE WHEN LOWER(position) LIKE '%teacher%' THEN 1 ELSE 0 END) total_teachers FROM employees");$s->execute();$stats=$s->fetch()?:[];$attendanceSql="SELECT COALESCE(ROUND(100*SUM(CASE WHEN a.status IN ('Present','Late') THEN 1 ELSE 0 END)/NULLIF(COUNT(*),0),1),0) FROM attendance a JOIN employees e ON e.id=a.employee_id WHERE a.attendance_date=CURRENT_DATE";$lateSql="SELECT COUNT(DISTINCT a.employee_id) FROM attendance a JOIN employees e ON e.id=a.employee_id WHERE a.attendance_date=CURRENT_DATE AND a.status='Late'";$leaveSql="SELECT COUNT(*) FROM leave_requests l JOIN employees e ON e.id=l.employee_id WHERE l.status='Pending'";$recruitmentSql="SELECT COUNT(*) FROM recruitment WHERE status NOT IN ('Accepted','Rejected')";$params=[];}elseif($department!==''){$s=$this->db->prepare("SELECT COUNT(*) total_employees,SUM(CASE WHEN status='Active' THEN 1 ELSE 0 END) active_employees,SUM(CASE WHEN status<>'Active' THEN 1 ELSE 0 END) inactive_employees,SUM(CASE WHEN LOWER(position) LIKE '%teacher%' THEN 1 ELSE 0 END) total_teachers FROM employees WHERE department=:department");$s->execute(['department'=>$department]);$stats=$s->fetch()?:[];$attendanceSql="SELECT COALESCE(ROUND(100*SUM(CASE WHEN a.status IN ('Present','Late') THEN 1 ELSE 0 END)/NULLIF(COUNT(*),0),1),0) FROM attendance a JOIN employees e ON e.id=a.employee_id WHERE a.attendance_date=CURRENT_DATE AND e.department=:department";$lateSql="SELECT COUNT(DISTINCT a.employee_id) FROM attendance a JOIN employees e ON e.id=a.employee_id WHERE a.attendance_date=CURRENT_DATE AND a.status='Late' AND e.department=:department";$leaveSql="SELECT COUNT(*) FROM leave_requests l JOIN employees e ON e.id=l.employee_id WHERE l.status='Pending' AND e.department=:department";$recruitmentSql='SELECT 0';$params=['department'=>$department];}else{$s=$this->db->prepare("SELECT 1 total_employees,(status='Active') active_employees,(status<>'Active') inactive_employees,(LOWER(position) LIKE '%teacher%') total_teachers FROM employees WHERE id=:id LIMIT 1");$s->execute(['id'=>$userId]);$stats=$s->fetch()?:['total_employees'=>0,'active_employees'=>0,'inactive_employees'=>0,'total_teachers'=>0];$attendanceSql="SELECT COALESCE(ROUND(100*SUM(CASE WHEN status IN ('Present','Late') THEN 1 ELSE 0 END)/NULLIF(COUNT(*),0),1),0) FROM attendance WHERE attendance_date=CURRENT_DATE AND employee_id=:id";$lateSql="SELECT COUNT(*) FROM attendance WHERE attendance_date=CURRENT_DATE AND status='Late' AND employee_id=:id";$leaveSql="SELECT COUNT(*) FROM leave_requests WHERE status='Pending' AND employee_id=:id";$recruitmentSql='SELECT 0';$params=['id'=>$userId];}

@@ -10,7 +10,7 @@ $setupGuide = (string)file_get_contents($root.'/EMAIL_OTP_SETUP.md');
 require_once $root.'/services/SmtpMailer.php';
 
 $loginStart = strpos($controller, 'private function login(): void');
-$loginEnd = strpos($controller, 'private function sendLoginOtp(', (int)$loginStart);
+$loginEnd = strpos($controller, 'private function requestPasswordReset(): void', (int)$loginStart);
 $loginHandler = $loginStart !== false && $loginEnd !== false
     ? substr($controller, $loginStart, $loginEnd - $loginStart)
     : '';

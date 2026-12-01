@@ -45,6 +45,7 @@ $maskedOtpEmail = count($otpEmailParts) === 2
     <div class="auth-field"><label for="password">Password *</label><input id="password" type="password" name="password" required autocomplete="current-password" placeholder="Enter your password"></div>
     <button class="btn btn-primary auth-submit" type="submit"><?=icon('login',18,'auth-icon')?> Login</button>
    </form>
+   <a class="auth-back" href="<?=e(url('index.php?page=forgot_password'))?>">Forgot password?</a>
   <?php endif; ?>
   <a class="auth-back" href="<?=e(url('index.php'))?>"><?=icon('arrow-left',15,'auth-icon')?> Back to St. Agnes Academy</a>
  </div></main>

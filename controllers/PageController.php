@@ -75,6 +75,22 @@ class PageController
             $this->render('login', []);
             return;
         }
+        if ($page === 'forgot_password') {
+            header('Cache-Control: no-store');
+            header('X-Robots-Tag: noindex, nofollow');
+            $this->render('forgot_password', []);
+            return;
+        }
+        if ($page === 'reset_password') {
+            header('Cache-Control: no-store');
+            header('Referrer-Policy: no-referrer');
+            header('X-Robots-Tag: noindex, nofollow');
+            $token = (string)($_GET['token'] ?? '');
+            $validToken = preg_match('/^[a-f0-9]{64}$/i', $token) === 1
+                && $this->employeeModel->passwordResetTokenIsValid($token);
+            $this->render('reset_password', ['resetToken'=>$token, 'validResetToken'=>$validToken]);
+            return;
+        }
 
         $this->gatekeep($page);
         if (($_GET['action'] ?? '') === 'generate_report') {
@@ -189,6 +205,18 @@ class PageController
     private function handlePost(string $page): void
     {
         if (isset($_POST['login'])) { requireCsrf(); $this->login(); return; }
+        if (isset($_POST['request_password_reset'])) {
+            if ($page !== 'forgot_password') $this->deny();
+            requireCsrf();
+            $this->requestPasswordReset();
+            return;
+        }
+        if (isset($_POST['complete_forgot_password'])) {
+            if ($page !== 'reset_password') $this->deny();
+            requireCsrf();
+            $this->completePasswordReset();
+            return;
+        }
         if (isset($_POST['verify_login_otp'])) {
             if ($page !== 'login') $this->deny();
             requireCsrf();
@@ -281,7 +309,7 @@ class PageController
         }
         unset($_SESSION['login_failures'],$_SESSION['login_locked_until']);
         if (password_needs_rehash((string)$user['password'], PASSWORD_DEFAULT)) {
-            $this->employeeModel->updatePassword((string)$user['id'], $password);
+            $user['password_changed_at'] = $this->employeeModel->updatePassword((string)$user['id'], $password);
         }
         session_regenerate_id(true);
         $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
@@ -290,6 +318,79 @@ class PageController
             redirect(url('index.php?page=login'));
         }
         $this->sendLoginOtp($user, 0, 0);
+    }
+
+    private function requestPasswordReset(): void
+    {
+        $now = time();
+        $requests = $_SESSION['password_reset_requests'] ?? [];
+        $requests = array_values(array_filter(
+            is_array($requests) ? $requests : [],
+            static fn(mixed $timestamp): bool => is_int($timestamp) && $timestamp > $now - 900
+        ));
+        if (count($requests) >= 5) {
+            setFlash('Too many password reset requests. Please wait 15 minutes and try again.', 'error');
+            redirect(url('index.php?page=forgot_password'));
+        }
+        $requests[] = $now;
+        $_SESSION['password_reset_requests'] = $requests;
+
+        $email = strtolower(trim((string)($_POST['email'] ?? '')));
+        if (strlen($email) <= 255 && filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $token = bin2hex(random_bytes(32));
+            try {
+                $resetUrl = absoluteAppUrl('index.php?page=reset_password&token='.rawurlencode($token));
+                $recipient = $this->employeeModel->issuePasswordResetToken($email, $token);
+                if ($recipient !== null) {
+                    $this->mailer->send(
+                        $recipient,
+                        'Reset your St. Agnes Academy HRMS password',
+                        "A password reset was requested for your HRMS account.\n\n"
+                        ."Use the link below within 30 minutes to choose a new password. The link can only be used once:\n"
+                        .$resetUrl
+                        ."\n\nIf you did not request this change, you can ignore this email."
+                    );
+                }
+            } catch (Throwable $e) {
+                error_log('Password reset request failed: '.$e->getMessage());
+            }
+        }
+
+        setFlash('If an active account uses that email, a password reset link will be sent. Check your inbox and spam folder.');
+        redirect(url('index.php?page=forgot_password'));
+    }
+
+    private function completePasswordReset(): void
+    {
+        $token = trim((string)($_POST['token'] ?? ''));
+        $newPassword = (string)($_POST['new_password'] ?? '');
+        $confirmPassword = (string)($_POST['confirm_password'] ?? '');
+        $resetUrl = url('index.php?page=reset_password&token='.rawurlencode($token));
+
+        if (
+            preg_match('/^[a-f0-9]{64}$/i', $token) !== 1
+            || strlen($newPassword) < 12
+            || strlen($newPassword) > 72
+            || !preg_match('/[A-Z]/', $newPassword)
+            || !preg_match('/[a-z]/', $newPassword)
+            || !preg_match('/\d/', $newPassword)
+            || !hash_equals($newPassword, $confirmPassword)
+        ) {
+            setFlash('Use a matching password of 12–72 characters with uppercase, lowercase, and a number.', 'error');
+            redirect($resetUrl);
+        }
+
+        if (!$this->employeeModel->resetPasswordWithToken($token, $newPassword)) {
+            unset($_SESSION['pending_login_otp']);
+            setFlash('This password reset link is invalid or expired. Request a new link.', 'error');
+            redirect(url('index.php?page=forgot_password'));
+        }
+
+        unset($_SESSION['user'], $_SESSION['pending_login_otp'], $_SESSION['login_failures'], $_SESSION['login_locked_until']);
+        session_regenerate_id(true);
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+        setFlash('Your password has been reset. Sign in with your new password.');
+        redirect(url('index.php?page=login'));
     }
 
     private function sendLoginOtp(array $user, int $resends, int $attempts): void
@@ -316,6 +417,7 @@ class PageController
             'sent_at' => time(),
             'attempts' => $attempts,
             'resends' => $resends,
+            'password_changed_at' => (string)($user['password_changed_at'] ?? ''),
         ];
         setFlash('A 6-digit verification code was sent to your registered email address.');
         redirect(url('index.php?page=login'));
@@ -352,7 +454,8 @@ class PageController
             !$user ||
             empty($user['account_enabled']) ||
             ($user['status'] ?? 'Resigned') === 'Resigned' ||
-            strtolower((string)($user['email'] ?? '')) !== (string)$challenge['email']
+            strtolower((string)($user['email'] ?? '')) !== (string)$challenge['email'] ||
+            (string)($user['password_changed_at'] ?? '') !== (string)($challenge['password_changed_at'] ?? '')
         ) {
             unset($_SESSION['pending_login_otp']);
             setFlash('Your account could not be verified. Please sign in again or contact an administrator.','error');
@@ -365,7 +468,8 @@ class PageController
         $_SESSION['last_activity'] = time();
         $_SESSION['user'] = [
             'id'=>$user['id'],'name'=>$user['full_name'],'email'=>$user['email'],
-            'role'=>$user['role'] ?? 'Employee','phone'=>$user['phone']??'','department'=>$user['department']??'','position'=>$user['position']??''
+            'role'=>$user['role'] ?? 'Employee','phone'=>$user['phone']??'','department'=>$user['department']??'','position'=>$user['position']??'',
+            'password_changed_at'=>(string)$user['password_changed_at']
         ];
         $this->auditLog->record((string)$user['id'], 'login', 'session', (string)$user['id']);
         setFlash('Welcome back to the HRMS dashboard.');
@@ -395,7 +499,8 @@ class PageController
             !$user ||
             empty($user['account_enabled']) ||
             ($user['status'] ?? 'Resigned') === 'Resigned' ||
-            strtolower((string)($user['email'] ?? '')) !== (string)($challenge['email'] ?? '')
+            strtolower((string)($user['email'] ?? '')) !== (string)($challenge['email'] ?? '') ||
+            (string)($user['password_changed_at'] ?? '') !== (string)($challenge['password_changed_at'] ?? '')
         ) {
             unset($_SESSION['pending_login_otp']);
             setFlash('Your account email changed. Please sign in again.','error');
@@ -494,7 +599,7 @@ class PageController
             if (strlen($new)<12 || !preg_match('/[A-Z]/',$new) || !preg_match('/[a-z]/',$new) || !preg_match('/\d/',$new) || $new!==$confirm) {
                 setFlash('Password must be at least 12 characters and include upper/lowercase letters and a number.','error');
             } else {
-                $this->employeeModel->updatePassword((string)$_SESSION['user']['id'],$new);
+                $_SESSION['user']['password_changed_at'] = $this->employeeModel->updatePassword((string)$_SESSION['user']['id'],$new);
                 $this->auditLog->record((string)$_SESSION['user']['id'],'change_password','employee',(string)$_SESSION['user']['id']);
                 $this->notificationModel->create((string)$_SESSION['user']['id'],'Your password was changed successfully.','security');
                 setFlash('Your password has been updated successfully.');
@@ -684,6 +789,7 @@ class PageController
                 $_SESSION['user']['role'] = $payload['role'];
                 $_SESSION['user']['department'] = $payload['department'];
                 $_SESSION['user']['position'] = $payload['position'];
+                $_SESSION['user']['password_changed_at'] = $this->employeeModel->passwordChangedAt($id);
             }
             $this->auditLog->record((string)$_SESSION['user']['id'],'update','employee',$id);
             if ($resetPassword !== '') $this->auditLog->record((string)$_SESSION['user']['id'],'reset_password','employee',$id);
@@ -1674,7 +1780,7 @@ class PageController
         $view=APP_ROOT.'/views/'.$page.'.php';
         if (!is_file($view)) $view=APP_ROOT.'/views/dashboard.php';
         extract($data,EXTR_SKIP); ob_start(); include $view; $content=ob_get_clean();
-        if ($page==='login') { echo $content; return; }
+        if (in_array($page, ['login','forgot_password','reset_password'], true)) { echo $content; return; }
         include APP_ROOT.'/views/layout.php';
     }
 

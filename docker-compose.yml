@@ -9,6 +9,7 @@ services:
     environment:
       APP_ENV: ${APP_ENV:-development}
       APP_TIMEZONE: ${APP_TIMEZONE:-Asia/Manila}
+      APP_URL: ${APP_URL:-}
       BASE_URL: ${BASE_URL:-/}
       SESSION_NAME: ${SESSION_NAME:-agnes_hrms_session}
       SUPABASE_DB_URL: ${SUPABASE_DB_URL:?Set SUPABASE_DB_URL in .env}
