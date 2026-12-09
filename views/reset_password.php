@@ -7,6 +7,7 @@
  <meta name="robots" content="noindex,nofollow">
  <meta name="referrer" content="no-referrer">
  <meta name="theme-color" content="#E71E6C">
+ <link rel="icon" type="image/png" href="<?=e(asset('images/st-agnes-logo.png'))?>">
  <title>Set New Password | St. Agnes Academy HRMS</title>
  <link rel="stylesheet" href="<?=e(asset('css/landing.css'))?>">
  <link rel="stylesheet" href="<?=e(asset('css/auth.css'))?>">

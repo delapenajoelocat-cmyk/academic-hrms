@@ -33,6 +33,7 @@ $flash = getFlash();
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="Academic Human Resource Management System for St. Agnes Academy of Caloocan Inc. — DTR, leave, payroll, recruitment, Claude AI Analytics and SMS notifications.">
 <meta name="theme-color" content="#E71E6C">
+<link rel="icon" type="image/png" href="<?=e(asset('images/st-agnes-logo.png'))?>">
 <title>St. Agnes Academy Academic HRMS</title>
 <link rel="stylesheet" href="<?=e(asset('css/landing.css'))?>">
 <?php require_once __DIR__.'/views/partials/icons.php'; ?>

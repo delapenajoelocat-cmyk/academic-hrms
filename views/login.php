@@ -7,7 +7,7 @@ $maskedOtpEmail = count($otpEmailParts) === 2
     ? substr($otpEmailParts[0], 0, 1).str_repeat('*', max(3, min(8, strlen($otpEmailParts[0]) - 1))).'@'.$otpEmailParts[1]
     : '';
 ?>
-<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="St. Agnes Academy HRMS login"><meta name="theme-color" content="#E71E6C"><title>Sign In | St. Agnes Academy HRMS</title><link rel="stylesheet" href="<?=e(asset('css/landing.css'))?>"><link rel="stylesheet" href="<?=e(asset('css/auth.css'))?>"></head>
+<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="St. Agnes Academy HRMS login"><meta name="theme-color" content="#E71E6C"><link rel="icon" type="image/png" href="<?=e(asset('images/st-agnes-logo.png'))?>"><title>Sign In | St. Agnes Academy HRMS</title><link rel="stylesheet" href="<?=e(asset('css/landing.css'))?>"><link rel="stylesheet" href="<?=e(asset('css/auth.css'))?>"></head>
 <body>
 <div class="auth-shell">
  <section class="auth-hero"><div class="auth-hero-inner">

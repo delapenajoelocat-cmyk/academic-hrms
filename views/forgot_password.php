@@ -6,6 +6,7 @@
  <meta name="viewport" content="width=device-width,initial-scale=1">
  <meta name="robots" content="noindex,nofollow">
  <meta name="theme-color" content="#E71E6C">
+ <link rel="icon" type="image/png" href="<?=e(asset('images/st-agnes-logo.png'))?>">
  <title>Forgot Password | St. Agnes Academy HRMS</title>
  <link rel="stylesheet" href="<?=e(asset('css/landing.css'))?>">
  <link rel="stylesheet" href="<?=e(asset('css/auth.css'))?>">
