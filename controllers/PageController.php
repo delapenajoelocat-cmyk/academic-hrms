@@ -745,6 +745,15 @@ class PageController
                 return;
             }
         }
+        elseif ($role === 'HR I' && array_key_exists('role', $_POST)) {
+            $hrOneAssignableRoles = ['Employee', 'HR I', 'HR II', 'HR III', 'HR IV'];
+            $requestedRole = (string)$_POST['role'];
+            if (!in_array($requestedRole, $hrOneAssignableRoles, true)) {
+                setFlash('Select a valid system role.', 'error');
+                return;
+            }
+            $payload['role'] = $requestedRole;
+        }
         elseif (canPerform('employees','assign_role',$role)) {
             $requestedRole = (string)($_POST['role'] ?? 'Employee');
             if (!in_array($requestedRole, ['Admin',RECRUITMENT_ADMIN_ROLE,'HR I','HR II','HR III','HR IV','Employee'], true)) {

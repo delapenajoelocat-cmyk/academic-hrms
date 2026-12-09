@@ -18,7 +18,7 @@
       <?php if (canPerform('employees', 'assign_role', (string)($_SESSION['user']['role'] ?? ''))): ?>
       <label>System Role<select name="role" id="employeeRole"><option>Employee</option><option>HR I</option><option>HR II</option><option>HR III</option><option>HR IV</option><option>Recruitment Admin</option><option>Admin</option></select></label>
       <?php elseif ((string)($_SESSION['user']['role'] ?? '') === 'HR I'): ?>
-      <label>System Role<select name="role" id="employeeRole" data-edit-only="true" disabled><option>Employee</option><option>HR I</option><option>HR II</option><option>HR III</option><option>HR IV</option></select></label>
+      <label>System Role<select name="role" id="employeeRole" data-hr1-assignable="true" disabled><option>Employee</option><option>HR I</option><option>HR II</option><option>HR III</option><option>HR IV</option></select></label>
       <?php elseif (in_array((string)($_SESSION['user']['role'] ?? ''), HR_ROLES, true)): ?>
       <label>System Role<select id="employeeRole" disabled aria-label="System Role (Admin only)"><option selected>Employee</option></select></label>
       <?php endif; ?>

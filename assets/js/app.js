@@ -189,7 +189,7 @@ function openEmployeeModal() {
     document.getElementById('employeeAction').value = 'create';
     document.getElementById('employeeIdField').value = '';
     const roleControl = document.getElementById('employeeRole');
-    if (roleControl?.dataset.editOnly === 'true') roleControl.disabled = true;
+    if (roleControl?.dataset.hr1Assignable === 'true') roleControl.disabled = false;
     document.getElementById('temporaryPasswordField')?.removeAttribute('hidden');
     const temporaryPassword = document.getElementById('temporaryPassword');
     if (temporaryPassword) {
@@ -228,8 +228,9 @@ function fillEmployeeForm(employee) {
     document.getElementById('employeeAction').value = 'update';
     document.getElementById('employeeIdField').value = employee.id || '';
     const roleControl = document.getElementById('employeeRole');
-    if (roleControl?.dataset.editOnly === 'true') {
-        roleControl.disabled = !['Employee', 'HR I', 'HR II', 'HR III', 'HR IV'].includes(employee.role);
+    if (roleControl?.dataset.hr1Assignable === 'true') {
+        roleControl.disabled = !['Employee', 'HR I', 'HR II', 'HR III', 'HR IV']
+            .includes(String(employee.role || '').trim());
     }
     document.getElementById('temporaryPassword').value = '';
     document.getElementById('temporaryPasswordField')?.setAttribute('hidden', 'hidden');
