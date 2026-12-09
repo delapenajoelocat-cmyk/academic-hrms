@@ -722,7 +722,7 @@ class PageController
                     return;
                 }
                 $payload['account_enabled'] = (int)$enabled;
-            } elseif ($role === 'HR I' && array_key_exists('role', $_POST)) {
+            } elseif (in_array($role, ['HR I', RECRUITMENT_ADMIN_ROLE], true) && array_key_exists('role', $_POST)) {
                 $hrOneAssignableRoles = ['Employee', 'HR I', 'HR II', 'HR III', 'HR IV'];
                 $requestedRole = (string)$_POST['role'];
                 if (!in_array((string)($existing['role'] ?? ''), $hrOneAssignableRoles, true)
@@ -744,15 +744,6 @@ class PageController
                 setFlash('The last sign-in-capable Admin account cannot be disabled, resigned, or assigned another role.', 'error');
                 return;
             }
-        }
-        elseif ($role === 'HR I' && array_key_exists('role', $_POST)) {
-            $hrOneAssignableRoles = ['Employee', 'HR I', 'HR II', 'HR III', 'HR IV'];
-            $requestedRole = (string)$_POST['role'];
-            if (!in_array($requestedRole, $hrOneAssignableRoles, true)) {
-                setFlash('Select a valid system role.', 'error');
-                return;
-            }
-            $payload['role'] = $requestedRole;
         }
         elseif (canPerform('employees','assign_role',$role)) {
             $requestedRole = (string)($_POST['role'] ?? 'Employee');
