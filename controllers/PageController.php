@@ -405,7 +405,7 @@ class PageController
         } catch (Throwable $e) {
             error_log('Login OTP email delivery failed: '.$e->getMessage());
             unset($_SESSION['pending_login_otp']);
-            setFlash('We could not send your verification code. Check the Gmail SMTP settings and 16-character Google App Password in .env.','error');
+           setFlash('We could not send your verification code. Please try again later.','error');
             redirect(url('index.php?page=login'));
         }
 
