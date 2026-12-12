@@ -92,6 +92,12 @@ class PageController
             return;
         }
 
+        if ($page === 'resume_download') {
+            if (!canPerform('recruitment', 'view', (string)($_SESSION['user']['role'] ?? ''))) $this->deny();
+            $this->downloadRecruitmentResume();
+            return;
+        }
+
         $this->gatekeep($page);
         if (($_GET['action'] ?? '') === 'generate_report') {
             $reportRole=(string)($_SESSION['user']['role']??'');
@@ -871,6 +877,15 @@ class PageController
         }
 
         try {
+            $resumeUpload = $this->storePublicResumeUpload();
+        } catch (InvalidArgumentException $e) {
+            $respond(false, $e->getMessage(), 422);
+        } catch (Throwable $e) {
+            error_log('Public recruitment resume upload failed: '.$e->getMessage());
+            $respond(false, 'The resume could not be uploaded. Please try again.', 500);
+        }
+
+        try {
             $db->beginTransaction();
             $applicationId = $this->recruitmentModel->create([
                 'candidate_name'=>$name,
@@ -879,7 +894,9 @@ class PageController
                 'email'=>$email,
                 'phone'=>$phone,
                 'position'=>$position,
-                'cover_message'=>$message
+                'cover_message'=>$message,
+                'resume_path'=>$resumeUpload['path'] ?? null,
+                'resume_name'=>$resumeUpload['name'] ?? null
             ]);
             $notificationCount = $this->notificationModel->createForRoles(
                 ['Admin','HR I',RECRUITMENT_ADMIN_ROLE],
@@ -907,9 +924,94 @@ class PageController
             ]);
         } catch (Throwable $e) {
             if ($db->inTransaction()) $db->rollBack();
+            if (isset($resumeUpload['path'])) $this->removeStoredResume($resumeUpload['path']);
             error_log('Public job application failed: '.$e->getMessage());
             $respond(false, 'We could not submit your application right now. Please try again.', 500);
         }
+    }
+
+    private function storePublicResumeUpload(): ?array
+    {
+        $file = $_FILES['resume'] ?? null;
+        if (!is_array($file) || (int)($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) return null;
+
+        $uploadError = (int)($file['error'] ?? UPLOAD_ERR_NO_FILE);
+        if ($uploadError === UPLOAD_ERR_INI_SIZE || $uploadError === UPLOAD_ERR_FORM_SIZE) {
+            throw new InvalidArgumentException('Resume PDF must be 5 MB or smaller.');
+        }
+        if ($uploadError !== UPLOAD_ERR_OK || !is_string($file['tmp_name'] ?? null) || !is_uploaded_file($file['tmp_name'])) {
+            throw new RuntimeException('Resume upload did not complete successfully.');
+        }
+
+        $maxBytes = 5 * 1024 * 1024;
+        if ((int)($file['size'] ?? 0) < 1 || (int)$file['size'] > $maxBytes) {
+            throw new InvalidArgumentException('Resume PDF must be 5 MB or smaller.');
+        }
+        if (strtolower(pathinfo((string)($file['name'] ?? ''), PATHINFO_EXTENSION)) !== 'pdf') {
+            throw new InvalidArgumentException('Please attach your resume as a PDF file.');
+        }
+
+        $mime = (new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']);
+        $handle = fopen($file['tmp_name'], 'rb');
+        $signature = $handle === false ? false : fread($handle, 5);
+        if (is_resource($handle)) fclose($handle);
+        if ($mime !== 'application/pdf' || $signature !== '%PDF-') {
+            throw new InvalidArgumentException('The uploaded file is not a valid PDF.');
+        }
+
+        $directory = APP_ROOT.'/uploads/recruitment';
+        if (!is_dir($directory) && !mkdir($directory, 0750, true) && !is_dir($directory)) {
+            throw new RuntimeException('The private resume directory could not be created.');
+        }
+        $storedName = bin2hex(random_bytes(16)).'.pdf';
+        if (!move_uploaded_file($file['tmp_name'], $directory.'/'.$storedName)) {
+            throw new RuntimeException('The uploaded resume could not be saved.');
+        }
+
+        return [
+            'path'=>$storedName,
+            'name'=>substr(basename((string)$file['name']), 0, 255),
+        ];
+    }
+
+    private function removeStoredResume(string $storedName): void
+    {
+        if (!preg_match('/^[a-f0-9]{32}\.pdf$/', $storedName)) return;
+        $path = APP_ROOT.'/uploads/recruitment/'.$storedName;
+        if (is_file($path) && !unlink($path)) {
+            error_log('Could not remove stored recruitment resume: '.$storedName);
+        }
+    }
+
+    private function downloadRecruitmentResume(): void
+    {
+        header('Cache-Control: private, no-store');
+        $id = trim((string)($_GET['id'] ?? ''));
+        if (!preg_match('/^[0-9a-fA-F-]{36}$/', $id)) {
+            http_response_code(404);
+            exit('Resume not found.');
+        }
+        $resume = $this->recruitmentModel->resumeForApplicant($id);
+        $storedName = (string)($resume['resume_path'] ?? '');
+        if (!$resume || !preg_match('/^[a-f0-9]{32}\.pdf$/', $storedName)) {
+            http_response_code(404);
+            exit('Resume not found.');
+        }
+
+        $path = APP_ROOT.'/uploads/recruitment/'.$storedName;
+        if (!is_file($path)) {
+            http_response_code(404);
+            exit('Resume not found.');
+        }
+        $downloadName = preg_replace('/[^A-Za-z0-9._-]/', '_', basename((string)($resume['resume_name'] ?? 'resume.pdf')));
+        if ($downloadName === '' || !str_ends_with(strtolower($downloadName), '.pdf')) $downloadName = 'resume.pdf';
+
+        header('Content-Type: application/pdf');
+        header('Content-Disposition: attachment; filename="'.$downloadName.'"');
+        header('Content-Length: '.(string)filesize($path));
+        header('X-Content-Type-Options: nosniff');
+        readfile($path);
+        exit;
     }
 
     private function handleRecruitmentAction(): void
@@ -929,7 +1031,9 @@ class PageController
                 setFlash('Invalid applicant record.', 'error');
                 return;
             }
+            $resume = $this->recruitmentModel->resumeForApplicant($applicantId);
             $this->recruitmentModel->delete($applicantId);
+            if (is_string($resume['resume_path'] ?? null)) $this->removeStoredResume($resume['resume_path']);
             $this->auditLog->record((string)$_SESSION['user']['id'], 'delete', 'recruitment', $applicantId);
             setFlash('Applicant record has been removed.');
             return;

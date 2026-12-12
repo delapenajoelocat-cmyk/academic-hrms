@@ -13,6 +13,8 @@ create table if not exists public.recruitment (
   phone text not null default '',
   position text not null default 'Teacher',
   cover_message text not null default '',
+  resume_path text,
+  resume_name text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );

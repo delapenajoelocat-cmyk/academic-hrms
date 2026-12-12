@@ -26,6 +26,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     input.addEventListener('change', updateLabel);
     updateLabel();
+    input.form?.addEventListener('reset', () => setTimeout(updateLabel, 0));
   });
 });
 
@@ -35,6 +36,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const modal = document.getElementById('applicationResultModal');
   if (!form || !modal) return;
   const emailInput = form.querySelector('input[name="email"]');
+  const resumeInput = form.querySelector('input[name="resume"]');
   const emailPattern = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/;
 
   const emailFormatIsValid = value => {
@@ -68,6 +70,15 @@ document.addEventListener('DOMContentLoaded', () => {
       emailInput.setCustomValidity(
         emailInput.value !== '' && !emailFormatIsValid(emailInput.value)
           ? 'Please enter a valid email address.'
+          : ''
+      );
+    }
+    if (resumeInput instanceof HTMLInputElement) {
+      const resume = resumeInput.files?.[0];
+      const maxBytes = Number(resumeInput.dataset.maxBytes || 0);
+      resumeInput.setCustomValidity(
+        resume && (!resume.name.toLowerCase().endsWith('.pdf') || (maxBytes > 0 && resume.size > maxBytes))
+          ? 'Choose a PDF file that is 5 MB or smaller.'
           : ''
       );
     }

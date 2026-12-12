@@ -16,7 +16,7 @@ SMTP_HOST=smtp.gmail.com
 SMTP_PORT=587
 SMTP_ENCRYPTION=tls
 SMTP_USERNAME=delapena.joel.ocat@gmail.com
-SMTP_PASSWORD=efzmfsapcrxfbdiy
+SMTP_PASSWORD=your-16-character-app-password
 SMTP_FROM_EMAIL=delapena.joel.ocat@gmail.com
 SMTP_FROM_NAME=St. Agnes Academy HRMS
 ```

@@ -17,11 +17,11 @@
     <div class="table-wrap">
         <table>
             <thead>
-                <tr><th>Name</th><th>Department</th><th>Status</th><th>Email</th><th>Actions</th></tr>
+                <tr><th>Name</th><th>Department</th><th>Status</th><th>Email</th><th>Resume</th><th>Actions</th></tr>
             </thead>
             <tbody>
                 <?php if (!$applicants): ?>
-                    <tr><td colspan="5">No applicants yet. Use “Add Applicant” to create the first record.</td></tr>
+                    <tr><td colspan="6">No applicants yet. Use “Add Applicant” to create the first record.</td></tr>
                 <?php endif; ?>
                 <?php foreach ($applicants as $applicant): ?>
                     <tr>
@@ -29,6 +29,7 @@
                         <td><?= e($applicant['department']) ?></td>
                         <td><span class="pill"><?= e($applicant['status']) ?></span></td>
                         <td><?= e($applicant['email']) ?></td>
+                        <td><?php if (!empty($applicant['resume_name'])): ?><a href="<?= e(url('index.php?page=resume_download&id='.rawurlencode((string)$applicant['id']))) ?>">Download PDF</a><?php else: ?>—<?php endif; ?></td>
                         <td>
                             <div class="action-links">
                                 <button type="button" class="icon-btn" aria-label="Edit applicant" title="Edit applicant" data-action="edit-recruitment" data-record="<?= e(json_encode($applicant, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT)) ?>"><?= icon('edit', 18, 'btn-icon') ?></button>

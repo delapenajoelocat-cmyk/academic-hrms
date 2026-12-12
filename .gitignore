@@ -6,6 +6,9 @@
 # Runtime data
 uploads/*
 !uploads/.htaccess
+!uploads/recruitment/
+uploads/recruitment/*
+!uploads/recruitment/.htaccess
 
 # Docker local overrides
 docker-compose.override.yml

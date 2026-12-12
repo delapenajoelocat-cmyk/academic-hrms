@@ -10,7 +10,7 @@ class RecruitmentModel
     public function all(): array
     {
         if (!$this->db) return [];
-        $stmt = $this->db->prepare('SELECT id,candidate_name,department,status,email,phone,position,cover_message,created_at FROM recruitment ORDER BY created_at DESC');
+        $stmt = $this->db->prepare('SELECT id,candidate_name,department,status,email,phone,position,cover_message,resume_name,created_at FROM recruitment ORDER BY created_at DESC');
         $stmt->execute();
         return $stmt->fetchAll();
     }
@@ -24,15 +24,24 @@ class RecruitmentModel
         return $status === false ? null : (string)$status;
     }
 
+    public function resumeForApplicant(string $id): ?array
+    {
+        if (!$this->db) return null;
+        $stmt = $this->db->prepare('SELECT resume_path,resume_name FROM recruitment WHERE id=:id LIMIT 1');
+        $stmt->execute(['id'=>$id]);
+        $resume = $stmt->fetch();
+        return $resume === false ? null : $resume;
+    }
+
     public function create(array $payload): string
     {
         if (!$this->db) throw new RuntimeException('Database unavailable.');
-        $payload = array_merge(['phone'=>'','position'=>'Teacher','cover_message'=>''], $payload);
+        $payload = array_merge(['phone'=>'','position'=>'Teacher','cover_message'=>'','resume_path'=>null,'resume_name'=>null], $payload);
         $id = $payload['id'] ?? null;
         if (!is_string($id) || !preg_match('/^[0-9a-fA-F-]{36}$/', $id)) {
             $id = generateUuid();
         }
-        $stmt = $this->db->prepare('INSERT INTO recruitment (id,candidate_name,department,status,email,phone,position,cover_message) VALUES (:id,:candidate_name,:department,:status,:email,:phone,:position,:cover_message)');
+        $stmt = $this->db->prepare('INSERT INTO recruitment (id,candidate_name,department,status,email,phone,position,cover_message,resume_path,resume_name) VALUES (:id,:candidate_name,:department,:status,:email,:phone,:position,:cover_message,:resume_path,:resume_name)');
         $stmt->execute([...$payload, 'id'=>$id]);
         return $id;
     }
