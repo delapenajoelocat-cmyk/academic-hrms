@@ -242,7 +242,20 @@ class PageController
             setFlash('You can sign in again to request a new verification code.');
             redirect(url('index.php?page=login'));
         }
-        if (isset($_POST['job_apply'])) { requireCsrf(); $this->handlePublicJobApplication(); return; }
+        if (isset($_POST['job_apply'])) {
+            if (!verifyCsrfToken($_POST['csrf_token'] ?? null)) {
+                if (str_contains(strtolower((string)($_SERVER['HTTP_ACCEPT'] ?? '')), 'application/json')) {
+                    http_response_code(419);
+                    header('Content-Type: application/json; charset=utf-8');
+                    header('Cache-Control: no-store');
+                    echo json_encode(['ok'=>false,'message'=>'Your application session expired. Refresh the page and submit the form again.']);
+                    return;
+                }
+                requireCsrf();
+            }
+            $this->handlePublicJobApplication();
+            return;
+        }
         if (isset($_POST['logout'])) {
             requireCsrf();
             if(isset($_SESSION['user']['id'])) $this->auditLog->record((string)$_SESSION['user']['id'],'logout','session',(string)$_SESSION['user']['id']);

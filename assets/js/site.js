@@ -103,7 +103,20 @@ document.addEventListener('DOMContentLoaded', () => {
           'X-Requested-With': 'XMLHttpRequest'
         }
       });
-      const data = await response.json().catch(() => ({ok: false, message: 'The application could not be submitted.'}));
+      const contentType = response.headers.get('content-type') || '';
+      const data = contentType.includes('application/json')
+        ? await response.json().catch(() => null)
+        : null;
+      if (!data || typeof data !== 'object') {
+        const message = response.status === 413
+          ? 'The application or attached PDF is too large. Keep the PDF under 5 MB and try again.'
+          : response.status === 419
+            ? 'Your application session expired. Refresh the page and try again.'
+            : response.status >= 500
+              ? `The server could not process the application (HTTP ${response.status}). Please try again later.`
+              : `The server returned an unexpected response (HTTP ${response.status}). Refresh the page and try again.`;
+        throw new Error(message);
+      }
       if (!response.ok || !data.ok) throw new Error(data.message || 'The application could not be submitted.');
 
       const message = document.getElementById('applicationResultMessage');
