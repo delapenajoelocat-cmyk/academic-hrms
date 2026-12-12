@@ -903,6 +903,9 @@ class PageController
                 'New job application received from '.$name.'.',
                 'recruitment'
             );
+            if ($notificationCount === 0) {
+                error_log('Public recruitment application '.$applicationId.' was saved without notifications: no eligible recruitment recipients were found.');
+            }
             $db->commit();
 
             // Audit logging is non-blocking for the public application response.

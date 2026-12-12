@@ -46,22 +46,18 @@ class NotificationModel
         if (!$this->db || !$roles) return 0;
         $roles=array_values(array_unique(array_filter(array_map('strval',$roles))));
         $placeholders=implode(',',array_fill(0,count($roles),'?'));
-        $stmt=$this->db->prepare("SELECT id FROM employees WHERE role IN ($placeholders) AND account_enabled=true AND status='Active'");
+        $stmt=$this->db->prepare("SELECT id FROM employees WHERE role IN ($placeholders) AND account_enabled=true AND status<>'Resigned'");
         $stmt->execute($roles);
-        $insert=$this->db->prepare('INSERT INTO notifications(id,user_id,message,type,is_read) VALUES(:id,:user_id,:message,:type,0)');
+        $insert=$this->db->prepare('INSERT INTO notifications(id,user_id,message,type,is_read) VALUES(:id,:user_id,:message,:type,false)');
         $created = 0;
         foreach($stmt->fetchAll(PDO::FETCH_COLUMN) as $userId){
-            try {
-                $insert->execute([
-                    'id'=>generateUuid(),
-                    'user_id'=>$userId,
-                    'message'=>substr($message,0,1000),
-                    'type'=>substr($type,0,100),
-                ]);
-                $created++;
-            } catch (Throwable $e) {
-                error_log('Role notification create failed: '.$e->getMessage());
-            }
+            $insert->execute([
+                'id'=>generateUuid(),
+                'user_id'=>$userId,
+                'message'=>substr($message,0,1000),
+                'type'=>substr($type,0,100),
+            ]);
+            $created++;
         }
         return $created;
     }

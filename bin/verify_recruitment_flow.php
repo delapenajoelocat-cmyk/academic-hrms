@@ -25,15 +25,44 @@ $beforeNotifications = (int)$db->query('SELECT COUNT(*) FROM notifications')->fe
 $db->beginTransaction();
 try {
     $id = generateUuid();
-    $insert = $db->prepare('INSERT INTO recruitment (id,candidate_name,department,status,email,phone,position,cover_message) VALUES (:id,:name,:department,:status,:email,:phone,:position,:message)');
-    $insert->execute([
-        'id'=>$id,'name'=>'MVP Integration Test','department'=>'Human Resources','status'=>'New',
-        'email'=>'mvp-integration-test@example.invalid','phone'=>'','position'=>'Teacher','message'=>'Transactional verification only.'
+    $recruitment = new RecruitmentModel();
+    $recruitment->create([
+        'id'=>$id,
+        'candidate_name'=>'MVP Integration Test',
+        'department'=>'Human Resources',
+        'status'=>'New',
+        'email'=>'mvp-integration-test@example.invalid',
+        'phone'=>'',
+        'position'=>'Teacher',
+        'cover_message'=>'Transactional verification only.',
+        'resume_path'=>null,
+        'resume_name'=>null,
     ]);
-    $recipients = $db->query("SELECT id FROM employees WHERE role IN ('Admin','Recruitment Admin','HR I') AND account_enabled=true AND status<>'Resigned'")->fetchAll(PDO::FETCH_COLUMN);
-    $notify = $db->prepare('INSERT INTO notifications (id,user_id,message,type,is_read) VALUES (:id,:user_id,:message,:type,false)');
-    foreach ($recipients as $userId) {
-        $notify->execute(['id'=>generateUuid(),'user_id'=>$userId,'message'=>'MVP integration test notification.','type'=>'recruitment']);
+    $savedApplicants = $recruitment->all();
+    if (!array_filter($savedApplicants, static fn(array $applicant): bool => ($applicant['id'] ?? '') === $id)) {
+        throw new RuntimeException('The newly created applicant was not returned by the recruitment list query.');
+    }
+
+    $recipientRoles = ['Admin','HR I',RECRUITMENT_ADMIN_ROLE];
+    $placeholders = implode(',', array_fill(0, count($recipientRoles), '?'));
+    $recipientQuery = $db->prepare("SELECT id FROM employees WHERE role IN ($placeholders) AND account_enabled=true AND status<>'Resigned'");
+    $recipientQuery->execute($recipientRoles);
+    $recipients = $recipientQuery->fetchAll(PDO::FETCH_COLUMN);
+    if (!$recipients) throw new RuntimeException('An active recruitment notification recipient is required for this integration test.');
+
+    $testMessage = 'Recruitment verification '.$id;
+    $notificationCount = (new NotificationModel())->createForRoles(
+        $recipientRoles,
+        $testMessage,
+        'recruitment'
+    );
+    if ($notificationCount !== count($recipients)) {
+        throw new RuntimeException('Recruitment notification count did not match the eligible recipients.');
+    }
+    $verifyNotifications = $db->prepare("SELECT COUNT(*) FROM notifications WHERE message=:message AND type='recruitment' AND is_read=false");
+    $verifyNotifications->execute(['message'=>$testMessage]);
+    if ((int)$verifyNotifications->fetchColumn() !== count($recipients)) {
+        throw new RuntimeException('Expected recruitment notifications were not inserted.');
     }
     $db->rollBack();
 } catch (Throwable $e) {
