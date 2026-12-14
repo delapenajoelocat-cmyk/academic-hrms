@@ -33,7 +33,7 @@
       <?php elseif (in_array((string)($_SESSION['user']['role'] ?? ''), HR_ROLES, true)): ?>
       <label>Login Access<select id="accountEnabled" disabled aria-label="Login Access (Admin only)"><option value="1" selected>Enabled</option></select></label>
       <?php endif; ?>
-      <label id="temporaryPasswordField">Initial Password<input type="password" name="temporary_password" id="temporaryPassword" minlength="12" required autocomplete="new-password" placeholder="Set a 12+ character password"></label>
+      <label id="temporaryPasswordField">Initial Password<input type="password" name="temporary_password" id="temporaryPassword" minlength="12" required autocomplete="new-password" placeholder="12+ chars, upper/lowercase, and a number"></label>
       <?php if (canPerform('employees', 'reset_password', (string)($_SESSION['user']['role'] ?? ''))): ?>
       <label id="resetPasswordField" hidden>Reset Password (optional)<input type="password" name="reset_password" id="resetPassword" minlength="12" autocomplete="new-password" placeholder="Leave blank to keep current password"></label>
       <?php endif; ?>

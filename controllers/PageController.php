@@ -292,7 +292,14 @@ class PageController
         } catch (PDOException $e) {
             error_log('Request failed: '.$e->getMessage());
             if (in_array((string)$e->getCode(), ['23000', '23505'], true)) {
-                setFlash('An account already uses that employee ID.', 'error');
+                $constraint = strtolower((string)($e->errorInfo[2] ?? ''));
+                if (str_contains($constraint, 'employees_email_unique')) {
+                    setFlash('An account already uses that email address.', 'error');
+                } elseif (str_contains($constraint, 'employees_employee_id_unique')) {
+                    setFlash('An account already uses that employee ID.', 'error');
+                } else {
+                    setFlash('An account already uses that employee ID or email address.', 'error');
+                }
             } else {
                 setFlash('The request could not be completed. Please try again.', 'error');
             }
