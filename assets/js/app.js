@@ -189,7 +189,10 @@ function openEmployeeModal() {
     document.getElementById('employeeAction').value = 'create';
     document.getElementById('employeeIdField').value = '';
     const roleControl = document.getElementById('employeeRole');
-    if (roleControl?.dataset.roleEditOnly === 'true') roleControl.disabled = true;
+    if (roleControl?.dataset.roleEditOnly === 'true') {
+        roleControl.disabled = false;
+        roleControl.value = 'Employee';
+    }
     document.getElementById('temporaryPasswordField')?.removeAttribute('hidden');
     const temporaryPassword = document.getElementById('temporaryPassword');
     if (temporaryPassword) {

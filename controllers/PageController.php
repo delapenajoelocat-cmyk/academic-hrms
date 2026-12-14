@@ -777,6 +777,14 @@ class PageController
                 return;
             }
             $payload['account_enabled'] = (int)$enabled;
+        } elseif (in_array($role, ['HR I', RECRUITMENT_ADMIN_ROLE], true) && array_key_exists('role', $_POST)) {
+            $requestedRole = (string)$_POST['role'];
+            $hrOneAssignableRoles = ['Employee', 'HR I', 'HR II', 'HR III', 'HR IV'];
+            if (!in_array($requestedRole, $hrOneAssignableRoles, true)) {
+                setFlash('Select a valid employee system role.', 'error');
+                return;
+            }
+            $payload['role'] = $requestedRole;
         }
 
         if ($action === 'create') {
