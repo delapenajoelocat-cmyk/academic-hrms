@@ -59,7 +59,7 @@ $flash = getFlash();
 <nav class="nav" id="mainNav"><div class="container">
 <a class="brand" href="<?=e(url('index.php'))?>"><img class="brand-logo" src="<?=e(asset('images/st-agnes-logo.png'))?>" alt="St. Agnes Academy logo"><div><div class="brand-name">ST. AGNES ACADEMY</div><div class="brand-sub">HUMAN RESOURCES MANAGEMENT SYSTEM</div></div></a>
 <div class="nav-links"><a href="#home">Home</a><a href="#about">About Us</a><a href="#faq">FAQ</a><a href="#available-jobs">Careers</a><a href="#contact">Contact</a></div>
-<div class="nav-actions"><button class="btn btn-outline mobile-menu" id="mobileMenu" type="button" aria-label="Open menu"><?=icon('menu',18,'ui-icon')?></button><a class="btn btn-primary" href="<?=e(url('login.php'))?>"><?=icon('login',16,'ui-icon')?> Login</a></div>
+<div class="nav-actions"><button class="btn btn-outline mobile-menu" id="mobileMenu" type="button" aria-label="Open menu"><?=icon('menu',18,'ui-icon')?></button><a class="btn btn-primary" href="<?=e(url('login.php'))?>">Login</a></div>
 </div></nav>
 <?php if($flash): ?><div class="flash-wrap"><div class="container"><div class="flash flash-<?=e($flash['type'])?>"><?=e($flash['message'])?></div></div></div><?php endif; ?>
 <header class="hero" id="home" aria-label="St. Agnes Academy"></header>
