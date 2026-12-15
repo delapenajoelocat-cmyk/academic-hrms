@@ -10,10 +10,15 @@
   --academy-burgundy:#2b0b1b;
   --academy-plum:#68113a;
   --academy-wine:#9f174f;
+  font-family:Calibri,"Segoe UI",sans-serif;
   min-height:100vh;
   background:
     radial-gradient(ellipse at 85% 10%,rgba(231,30,108,.07),transparent 34%),
     #fff9fb;
+}
+.auth-shell input,
+.auth-shell button {
+  font-family:Calibri,"Segoe UI",sans-serif;
 }
 .auth-hero {
   background:
@@ -100,7 +105,12 @@
   margin-top:20px;
 }
 .auth-login-links .auth-back { margin:0; }
-.auth-login-links .auth-forgot { justify-self:end; }
+.auth-login-links .auth-forgot {
+  justify-self:center;
+  justify-content:center;
+  width:100%;
+  text-align:center;
+}
 .auth-login-links .auth-home {
   justify-content:center;
   width:100%;

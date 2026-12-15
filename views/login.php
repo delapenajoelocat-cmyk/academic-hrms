@@ -18,7 +18,7 @@ $maskedOtpEmail = count($otpEmailParts) === 2
  </div></section>
  <main class="auth-panel"><div class="auth-card">
   <a class="auth-mobile-brand" href="<?=e(url('index.php'))?>"><img src="<?=e(asset('images/st-agnes-logo.png'))?>" alt=""><span>ST. AGNES ACADEMY</span></a>
-  <div class="section-kicker">Employee Portal</div><h2><?= is_array($pendingOtp) ? 'Verify your email' : 'Sign in' ?></h2><p class="sub"><?= is_array($pendingOtp) ? 'Enter the 6-digit code sent to '.e($maskedOtpEmail).'. It expires in 5 minutes.' : 'Use your St. Agnes Academy email or employee ID.' ?></p>
+  <div class="section-kicker">Employee Portal</div><h2><?= is_array($pendingOtp) ? 'Verify your email' : 'Sign in' ?></h2><p class="sub"><?= is_array($pendingOtp) ? 'Enter the 6-digit code sent to '.e($maskedOtpEmail).'. It expires in 5 minutes.' : 'Enter your username and password.' ?></p>
   <?php if($flash=getFlash()): ?><div class="flash flash-<?=e($flash['type'])?> auth-alert"><?=e($flash['message'])?></div><?php endif; ?>
   <?php if(is_array($pendingOtp)): ?>
    <form method="post" action="<?=e(url('index.php?page=login'))?>" autocomplete="off">
@@ -41,9 +41,9 @@ $maskedOtpEmail = count($otpEmailParts) === 2
   <?php else: ?>
    <form method="post" action="<?=e(url('index.php?page=login'))?>" autocomplete="on">
     <input type="hidden" name="csrf_token" value="<?=e(csrfToken())?>"><input type="hidden" name="login" value="1">
-    <div class="auth-field"><label for="email">Email or Employee ID *</label><input id="email" name="email" required autocomplete="username" placeholder="Enter your email or employee ID"></div>
+    <div class="auth-field"><label for="email">Username *</label><input id="email" name="email" required autocomplete="username" placeholder="Enter your username"></div>
     <div class="auth-field"><label for="password">Password *</label><input id="password" type="password" name="password" required autocomplete="current-password" placeholder="Enter your password"></div>
-    <button class="btn btn-primary auth-submit" type="submit"><?=icon('login',18,'auth-icon')?> Login</button>
+    <button class="btn btn-primary auth-submit" type="submit">Login</button>
    </form>
    <div class="auth-login-links">
     <a class="auth-back auth-forgot" href="<?=e(url('index.php?page=forgot_password'))?>">Forgot password?</a>
