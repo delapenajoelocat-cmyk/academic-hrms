@@ -1494,3 +1494,27 @@ body.modal-open { overflow: hidden; }
     transition: none !important;
   }
 }
+
+/* Keep the landing-page grids, but remove their card surfaces. */
+.hero .hero-panel,
+.hero .mini-card,
+.paths-section .path-card,
+.jobs-section .job-card,
+.contact-section .contact-card {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+}
+
+.hero .hero-panel { backdrop-filter: none; }
+.jobs-section .job-card { min-height: 0; }
+
+.paths-section .path-card:hover,
+.jobs-section .job-card:hover,
+.contact-section .contact-card:hover {
+  border-color: transparent;
+  transform: none;
+  box-shadow: none;
+}
