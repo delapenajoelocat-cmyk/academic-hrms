@@ -1497,6 +1497,17 @@ class PageController
         $stats=$this->employeeModel->dashboardStats($userId,$isPrivileged);
         $applicants=$canRecruit?$this->recruitmentModel->all():[];
         $stats=array_merge($stats,$this->recruitmentDashboardStats($applicants));
+        if ($role === 'HR II') {
+            $stats['attendance_rate_label'] = number_format((float)($stats['attendance'] ?? 0), 1).'%';
+            try {
+                $payrollOverview = $this->employeeModel->hr2PayrollOverview();
+                $stats['payroll_period_label'] = (string)$payrollOverview['current_period_label'];
+                $stats['payroll_gross'] = (float)$payrollOverview['gross_salary'];
+                $stats['payroll_gross_label'] = (string)$payrollOverview['gross_label'];
+            } catch (Throwable $e) {
+                error_log('HR II payroll feed load failed: '.$e->getMessage());
+            }
+        }
         $recruitmentTrend=$canViewAnalytics?$this->buildRecruitmentTrend($applicants):[];
         $monthlyActivity=$canViewMonthlyActivity?$this->employeeModel->dashboardActivityForMonth(date('Y-m')):null;
         $monthlyActivityByMonth=$canViewMonthlyActivity?$this->employeeModel->dashboardActivityForYear((int)date('Y')):[];
@@ -1834,6 +1845,35 @@ class PageController
             $unreadNotificationCount = $this->notificationModel->getUnreadCount((string)$user['id']);
         } catch (Throwable $e) { error_log('Notification load failed: '.$e->getMessage()); }
 
+        $hr2Dashboard = [];
+        if ($page === 'dashboard' && $role === 'HR II') {
+            $today = date('Y-m-d');
+            $requestedDate = trim((string)($_GET['hr_date'] ?? ''));
+            $selectedDate = $today;
+            if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $requestedDate)) {
+                $parsedDate = DateTimeImmutable::createFromFormat('!Y-m-d', $requestedDate);
+                if ($parsedDate && $parsedDate->format('Y-m-d') === $requestedDate) $selectedDate = $requestedDate;
+            }
+            $departments = $this->employeeModel->hr2Departments();
+            $requestedDepartment = trim((string)($_GET['hr_department'] ?? ''));
+            $selectedDepartment = in_array($requestedDepartment, $departments, true) ? $requestedDepartment : '';
+            $attendanceMonitoring = $this->employeeModel->hr2AttendanceMonitoring($selectedDate, $selectedDepartment);
+            $leaveOvertime = $this->employeeModel->hr2LeaveOvertime();
+            $payrollMonitoring = $this->employeeModel->hr2PayrollMonitoring();
+            $hr2Dashboard = [
+                'filters' => [
+                    'date' => $selectedDate,
+                    'department' => $selectedDepartment,
+                    'is_filtered' => $selectedDate !== $today || $selectedDepartment !== '',
+                ],
+                'departments' => $departments,
+                'attendance' => $attendanceMonitoring,
+                'leave_overtime' => $leaveOvertime,
+                'payroll' => $payrollMonitoring,
+                'activities' => $this->employeeModel->hr2RecentActivities(12),
+            ];
+        }
+
         $supabasePublic = $this->supabase->publicConfig();
         $supabasePublic['token_endpoint'] = url('index.php?page=supabase_realtime_token');
         $supabasePublic['realtime_enabled'] = $privileged && $supabasePublic['enabled'] && trim((string)(getenv('SUPABASE_JWT_SECRET') ?: '')) !== '';
@@ -1844,6 +1884,7 @@ class PageController
             'employees' => $employees,
             'applicants' => $applicants,
             'stats' => $stats,
+            'hr2_dashboard' => $hr2Dashboard,
             'search' => $search,
             'today_attendance' => $todayAttendance,
             'attendance_summary' => [],

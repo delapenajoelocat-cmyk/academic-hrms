@@ -23,6 +23,7 @@ $canViewAudit = canPerform('audit', 'view', (string)($_SESSION['user']['role'] ?
 $canViewMonthlyActivity = $canViewAnalytics || $recruitmentManager;
 $role = (string)($_SESSION['user']['role'] ?? '');
 $isRecruitmentOnly = in_array($role, ['HR I', RECRUITMENT_ADMIN_ROLE], true);
+$isHr2Dashboard = $role === 'HR II' && is_array($hr2_dashboard ?? null);
 $firstName = trim(explode(' ', (string)($user['name'] ?? 'User'))[0]);
 $maxDept = max(1, ...array_values($departmentData ?: [1]));
 $hiringStages = [
@@ -31,6 +32,10 @@ $hiringStages = [
     ['Interview', 'recruitment_interview', 'Meet candidates and assess fit.', 'calendar'],
     ['Hired', 'recruitment_accepted', 'Make the hiring decision.', 'check'],
 ];
+if ($isHr2Dashboard) {
+    require __DIR__.'/partials/hr2_dashboard.php';
+    return;
+}
 ?>
 <section class="dashboard-hero">
     <div>

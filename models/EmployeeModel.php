@@ -757,4 +757,331 @@ class EmployeeModel {
   return array_map(fn($r)=>array_merge($r,['timestamp'=>date('F j, Y H:i',strtotime($r['created_at']))]),$stmt->fetchAll());
  }
 
+ public function hr2Departments(): array
+ {
+  if(!$this->db) return [];
+  try{
+   $stmt=$this->db->query("SELECT DISTINCT department FROM employees WHERE TRIM(COALESCE(department,''))<>'' ORDER BY department");
+   return array_values(array_filter(array_map(static fn(array $row): string => (string)($row['department'] ?? ''),$stmt->fetchAll())));
+  }catch(Throwable $e){
+   error_log('HR II departments load failed: '.$e->getMessage());
+   return [];
+  }
+ }
+
+ public function hr2AttendanceMonitoring(string $date, string $department=''): array
+ {
+  $empty=[
+   'date'=>$date,
+   'department'=>$department,
+   'records'=>[],
+   'totals'=>['present'=>0,'late'=>0,'absent'=>0,'total'=>0,'rate'=>0.0],
+   'weekly'=>[],
+   'weekly_max'=>0,
+  ];
+  $dt=DateTimeImmutable::createFromFormat('!Y-m-d',$date);
+  if(!$dt || $dt->format('Y-m-d')!==$date){$date=date('Y-m-d');$dt=new DateTimeImmutable('today');$empty['date']=$date;}
+  if(!$this->db) return $empty;
+  try{
+   $params=['date'=>$date];
+   $departmentSql='';
+   if($department!==''){$departmentSql=' AND e.department=:department';$params['department']=$department;}
+   $stmt=$this->db->prepare("SELECT a.id,a.attendance_date,a.status,a.minutes_late,a.check_in,a.check_out,{$this->nameSql('e')} full_name,e.employee_id AS employee_code,e.department
+    FROM attendance a JOIN employees e ON e.id=a.employee_id
+    WHERE a.attendance_date=:date{$departmentSql}
+    ORDER BY CASE a.status WHEN 'Late' THEN 0 WHEN 'Absent' THEN 1 ELSE 2 END,e.last_name,e.first_name");
+   $stmt->execute($params);
+   $records=$stmt->fetchAll();
+   $totals=['present'=>0,'late'=>0,'absent'=>0,'total'=>count($records),'rate'=>0.0];
+   foreach($records as &$record){
+    $status=(string)($record['status']??'');
+    if($status==='Present')$totals['present']++;
+    elseif($status==='Late')$totals['late']++;
+    elseif($status==='Absent')$totals['absent']++;
+    if(!empty($record['check_in']))$record['check_in']=substr((string)$record['check_in'],0,5);
+    if(!empty($record['check_out']))$record['check_out']=substr((string)$record['check_out'],0,5);
+   }
+   unset($record);
+   $totals['rate']=$totals['total']>0?round(($totals['present']+$totals['late'])/$totals['total']*100,1):0.0;
+
+   $start=$dt->modify('-6 days');
+   $weekParams=['start'=>$start->format('Y-m-d'),'end'=>$dt->format('Y-m-d')];
+   $weekDepartmentSql='';
+   if($department!==''){$weekDepartmentSql=' AND e.department=:department';$weekParams['department']=$department;}
+   $stmt=$this->db->prepare("SELECT a.attendance_date,
+     COALESCE(SUM(CASE WHEN a.status='Present' THEN 1 ELSE 0 END),0) AS present,
+     COALESCE(SUM(CASE WHEN a.status='Late' THEN 1 ELSE 0 END),0) AS late,
+     COALESCE(SUM(CASE WHEN a.status='Absent' THEN 1 ELSE 0 END),0) AS absent
+    FROM attendance a JOIN employees e ON e.id=a.employee_id
+    WHERE a.attendance_date>=:start AND a.attendance_date<=:end{$weekDepartmentSql}
+    GROUP BY a.attendance_date ORDER BY a.attendance_date");
+   $stmt->execute($weekParams);
+   $byDate=[];
+   foreach($stmt->fetchAll() as $row)$byDate[(string)$row['attendance_date']]=$row;
+   $weekly=[];
+   $weeklyMax=0;
+   for($offset=0;$offset<7;$offset++){
+    $day=$start->modify('+'.$offset.' days');
+    $key=$day->format('Y-m-d');
+    $row=$byDate[$key]??[];
+    $present=(int)($row['present']??0);
+    $late=(int)($row['late']??0);
+    $absent=(int)($row['absent']??0);
+    $total=$present+$late+$absent;
+    $weeklyMax=max($weeklyMax,$present,$late,$absent);
+    $weekly[]=[
+     'date'=>$key,
+     'label'=>$day->format('D'),
+     'label_full'=>$day->format('M j'),
+     'present'=>$present,
+     'late'=>$late,
+     'absent'=>$absent,
+     'total'=>$total,
+     'rate'=>$total>0?round(($present+$late)/$total*100,1):0.0,
+     'is_selected'=>$key===$date,
+    ];
+   }
+   return ['date'=>$date,'department'=>$department,'records'=>$records,'totals'=>$totals,'weekly'=>$weekly,'weekly_max'=>$weeklyMax];
+  }catch(Throwable $e){
+   error_log('HR II attendance load failed: '.$e->getMessage());
+   return $empty;
+  }
+ }
+
+ public function hr2LeaveOvertime(): array
+ {
+  $result=[
+   'leave_counts'=>['Pending'=>0,'Approved'=>0,'Rejected'=>0],
+   'leave_requests'=>[],
+   'overtime_counts'=>['Pending'=>0,'Approved'=>0,'Rejected'=>0],
+   'overtime_requests'=>[],
+   'approved_overtime_hours'=>0.0,
+  ];
+  if(!$this->db) return $result;
+  try{
+   $stmt=$this->db->query("SELECT status,COUNT(*) total FROM leave_requests GROUP BY status");
+   foreach($stmt->fetchAll() as $row){
+    $status=(string)($row['status']??'');
+    if(array_key_exists($status,$result['leave_counts']))$result['leave_counts'][$status]=(int)$row['total'];
+   }
+   $stmt=$this->db->query("SELECT l.id,l.employee_id,l.leave_type,l.start_date,l.end_date,l.reason,l.status,l.created_at,l.updated_at,
+     {$this->nameSql('e')} full_name,e.employee_id AS employee_code,e.department
+    FROM leave_requests l JOIN employees e ON e.id=l.employee_id
+    ORDER BY CASE l.status WHEN 'Pending' THEN 0 ELSE 1 END,l.created_at DESC");
+   $result['leave_requests']=$stmt->fetchAll();
+  }catch(Throwable $e){
+   error_log('HR II leave load failed: '.$e->getMessage());
+  }
+  try{
+   $stmt=$this->db->query("SELECT status,COUNT(*) total FROM overtime_requests GROUP BY status");
+   foreach($stmt->fetchAll() as $row){
+    $status=(string)($row['status']??'');
+    if(array_key_exists($status,$result['overtime_counts']))$result['overtime_counts'][$status]=(int)$row['total'];
+   }
+   $stmt=$this->db->query("SELECT o.id,o.employee_id,o.overtime_date,o.hours,o.reason,o.status,o.created_at,o.updated_at,
+     {$this->nameSql('e')} full_name,e.employee_id AS employee_code,e.department
+    FROM overtime_requests o JOIN employees e ON e.id=o.employee_id
+    ORDER BY CASE o.status WHEN 'Pending' THEN 0 ELSE 1 END,o.overtime_date DESC,o.created_at DESC");
+   $result['overtime_requests']=$stmt->fetchAll();
+   $stmt=$this->db->query("SELECT COALESCE(SUM(hours),0) FROM overtime_requests WHERE status='Approved'");
+   $result['approved_overtime_hours']=round((float)$stmt->fetchColumn(),2);
+  }catch(Throwable $e){
+   error_log('HR II overtime load failed: '.$e->getMessage());
+  }
+  return $result;
+ }
+
+ public function hr2PayrollMonitoring(): array
+ {
+  $empty=[
+   'has_records'=>false,
+   'current_period'=>null,
+   'current_period_label'=>'No payroll records',
+   'summary'=>[
+    'basic_salary'=>0.0,
+    'overtime_pay'=>0.0,
+    'holiday_pay'=>0.0,
+    'allowances'=>0.0,
+    'deductions'=>0.0,
+    'gross_salary'=>0.0,
+    'net_salary'=>0.0,
+   ],
+   'status_counts'=>[],
+   'current_records'=>[],
+   'history'=>[],
+   'total_records'=>0,
+   'overtime_multiplier'=>1.25,
+   'standard_monthly_hours'=>176,
+  ];
+  if(!$this->db) return $empty;
+  try{
+   $records=$this->payrollRecords();
+  }catch(Throwable $e){
+   error_log('HR II payroll load failed: '.$e->getMessage());
+   return $empty;
+  }
+  if(!$records) return $empty;
+
+  $approvedOvertime=[];
+  try{
+   $stmt=$this->db->query("SELECT employee_id,TO_CHAR(overtime_date,'YYYY-MM') AS period_month,COALESCE(SUM(hours),0) AS total_hours
+    FROM overtime_requests WHERE status='Approved'
+    GROUP BY employee_id,TO_CHAR(overtime_date,'YYYY-MM')");
+   foreach($stmt->fetchAll() as $row){
+    $approvedOvertime[(string)$row['employee_id'].'|'.(string)$row['period_month']]=(float)$row['total_hours'];
+   }
+  }catch(Throwable $e){
+   error_log('HR II payroll overtime load failed: '.$e->getMessage());
+  }
+
+  $byPeriod=[];
+  foreach($records as $record){
+   $period=substr((string)($record['pay_period']??''),0,10);
+   if($period==='')continue;
+   $byPeriod[$period][]=$record;
+  }
+  if(!$byPeriod) return $empty;
+  krsort($byPeriod);
+
+  $currentPeriod=null;
+  foreach($byPeriod as $period=>$rows){
+   foreach($rows as $row){
+    if((string)($row['status']??'')!=='Archived'){$currentPeriod=(string)$period;break 2;}
+   }
+  }
+  if($currentPeriod===null){$periods=array_keys($byPeriod);$currentPeriod=(string)($periods[0]??'');}
+
+  $buildRows=function(array $rows,string $period) use ($approvedOvertime): array {
+   $monthKey=substr($period,0,7);
+   $built=[];
+   foreach($rows as $row){
+    if((string)($row['status']??'')==='Archived')continue;
+    $employeeId=(string)($row['employee_id']??'');
+    $basic=(float)($row['basic_salary']??0);
+    $deductions=(float)($row['deductions']??0);
+    $overtimeHours=(float)($approvedOvertime[$employeeId.'|'.$monthKey]??0);
+    $hourlyRate=$basic>0?$basic/176:0.0;
+    $overtimePay=round($overtimeHours*$hourlyRate*1.25,2);
+    $holidayPay=0.0;
+    $allowances=0.0;
+    $gross=round($basic+$overtimePay+$holidayPay+$allowances,2);
+    $net=round($gross-$deductions,2);
+    $built[]=array_merge($row,[
+     'basic_salary'=>(float)$row['basic_salary'],
+     'deductions'=>$deductions,
+     'overtime_hours'=>$overtimeHours,
+     'overtime_pay'=>$overtimePay,
+     'holiday_pay'=>$holidayPay,
+     'allowances'=>$allowances,
+     'gross_salary'=>$gross,
+     'estimated_net_salary'=>$net,
+    ]);
+   }
+   return $built;
+  };
+
+  $emptyTotals=$empty['summary'];
+  $summarize=static function(array $rows) use ($emptyTotals): array {
+   $totals=$emptyTotals;
+   foreach($rows as $row){
+    $totals['basic_salary']+=(float)$row['basic_salary'];
+    $totals['overtime_pay']+=(float)$row['overtime_pay'];
+    $totals['holiday_pay']+=(float)$row['holiday_pay'];
+    $totals['allowances']+=(float)$row['allowances'];
+    $totals['deductions']+=(float)$row['deductions'];
+    $totals['gross_salary']+=(float)$row['gross_salary'];
+    $totals['net_salary']+=(float)$row['estimated_net_salary'];
+   }
+   return array_map(static fn(float $value): float => round($value,2),$totals);
+  };
+
+  $periodLabel=static function(string $period): string {
+   $parsed=DateTimeImmutable::createFromFormat('!Y-m-d',$period);
+   return $parsed?$parsed->format('F Y'):$period;
+  };
+
+  $currentRows=$buildRows($byPeriod[$currentPeriod]??[],$currentPeriod);
+  $statusCounts=[];
+  foreach($currentRows as $row){
+   $status=(string)($row['status']??'Ready');
+   $statusCounts[$status]=($statusCounts[$status]??0)+1;
+  }
+
+  $history=[];
+  foreach($byPeriod as $period=>$rows){
+   $periodRows=$buildRows($rows,(string)$period);
+   if(!$periodRows)continue;
+   $totals=$summarize($periodRows);
+   $statuses=array_values(array_unique(array_map(static fn(array $row): string => (string)($row['status']??'Ready'),$periodRows)));
+   $history[]=[
+    'period'=>(string)$period,
+    'label'=>$periodLabel((string)$period),
+    'records'=>count($periodRows),
+    'employee_count'=>count(array_unique(array_map(static fn(array $row): string => (string)($row['employee_id']??''),$periodRows))),
+    'basic_salary'=>$totals['basic_salary'],
+    'overtime_pay'=>$totals['overtime_pay'],
+    'deductions'=>$totals['deductions'],
+    'gross_salary'=>$totals['gross_salary'],
+    'net_salary'=>$totals['net_salary'],
+    'statuses'=>$statuses,
+    'status_label'=>count($statuses)===1?$statuses[0]:'Mixed',
+   ];
+  }
+
+  return [
+   'has_records'=>true,
+   'current_period'=>$currentPeriod,
+   'current_period_label'=>$periodLabel((string)$currentPeriod),
+   'summary'=>$summarize($currentRows),
+   'status_counts'=>$statusCounts,
+   'current_records'=>$currentRows,
+   'history'=>array_slice($history,0,6),
+   'total_records'=>count($records),
+   'overtime_multiplier'=>1.25,
+   'standard_monthly_hours'=>176,
+  ];
+ }
+
+ public function hr2PayrollOverview(): array
+ {
+  $payroll=$this->hr2PayrollMonitoring();
+  return [
+   'current_period'=>$payroll['current_period'] ?? null,
+   'current_period_label'=>$payroll['current_period_label'] ?? 'No payroll records',
+   'gross_salary'=>(float)($payroll['summary']['gross_salary'] ?? 0),
+   'gross_label'=>formatMoney($payroll['summary']['gross_salary'] ?? 0),
+   'net_salary'=>(float)($payroll['summary']['net_salary'] ?? 0),
+   'status_counts'=>$payroll['status_counts'] ?? [],
+  ];
+ }
+
+ public function hr2RecentActivities(int $limit=12): array
+ {
+  if(!$this->db) return [];
+  $limit=max(1,min($limit,30));
+  try{
+   $stmt=$this->db->prepare("SELECT a.action,a.entity_type,a.entity_id,a.metadata_json,a.created_at,
+     COALESCE({$this->nameSql('e')},'System') actor,COALESCE(e.role,'System') actor_role
+    FROM audit_logs a LEFT JOIN employees e ON e.id=a.user_id
+    WHERE a.entity_type IN ('attendance','leave_request','overtime_request','payroll')
+    ORDER BY a.created_at DESC LIMIT :limit");
+   $stmt->bindValue(':limit',$limit,PDO::PARAM_INT);
+   $stmt->execute();
+   return array_map(static function(array $row): array {
+    $metadata=[];
+    if(!empty($row['metadata_json'])){
+     $decoded=json_decode((string)$row['metadata_json'],true);
+     if(is_array($decoded))$metadata=$decoded;
+    }
+    unset($row['metadata_json']);
+    $row['metadata']=$metadata;
+    $row['timestamp']=date('M j, Y g:i A',strtotime((string)($row['created_at']??'now')));
+    return $row;
+   },$stmt->fetchAll());
+  }catch(Throwable $e){
+   error_log('HR II activities load failed: '.$e->getMessage());
+   return [];
+  }
+ }
+
 }
