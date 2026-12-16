@@ -43,4 +43,5 @@ require __DIR__.'/views/partials/public/header.php';
   </div>
 </header>
 
+<?php require __DIR__.'/views/partials/public/reviews_section.php'; ?>
 <?php require __DIR__.'/views/partials/public/footer.php'; ?>

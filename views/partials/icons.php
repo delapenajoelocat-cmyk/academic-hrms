@@ -48,6 +48,7 @@ function icon(string $name, int $size = 20, string $class = 'icon', bool $decora
         'save' => '<path d="M5 4h16l3 3v21H5z"/><path d="M8 4v7h10V4M8 28v-7h10v7"/>',
         'archive' => '<path d="M6 9h20l-1 16a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3L6 9Z"/><path d="M9 9V6h14v3M12 15h8"/>',
         'filter' => '<path d="M4 6h24M8 16h16M12 26h8"/>',
+        'star' => '<path d="M16 3.5l3.9 7.9 8.7 1.3-6.3 6.1 1.5 8.7L16 23.4l-7.8 4.1 1.5-8.7-6.3-6.1 8.7-1.3z"/>',
     ];
     $body = $paths[$name] ?? $paths['dashboard'];
     $safeSize = max(12, min($size, 64));
