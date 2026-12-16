@@ -43,15 +43,4 @@ require __DIR__.'/views/partials/public/header.php';
   </div>
 </header>
 
-<?php require __DIR__.'/views/partials/public/about_section.php'; ?>
-
-<?php require __DIR__.'/views/partials/public/positions.php'; ?>
-<?php
-$jobsApplyHref = url('careers.php').'#careers';
-require __DIR__.'/views/partials/public/jobs_section.php';
-require __DIR__.'/views/partials/public/faq_section.php';
-$applicationAction = url('index.php').'#careers';
-require __DIR__.'/views/partials/public/apply_section.php';
-require __DIR__.'/views/partials/public/contact_section.php';
-$includeApplicationModal = true;
-require __DIR__.'/views/partials/public/footer.php';
+<?php require __DIR__.'/views/partials/public/footer.php'; ?>
